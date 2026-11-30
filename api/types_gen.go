@@ -1948,7 +1948,8 @@ type SLOBudgetConsumedRule struct {
 	// and unique per monitor.
 	Name string `json:"name"`
 
-	// Alert priority level.
+	// Alert priority level: how soon a person needs to act on what an alert shows. The levels
+	// ascend in urgency from info to high.
 	Priority AlertPriority     `json:"priority"`
 	Type     SLORuleMemberType `json:"type"`
 
@@ -1981,7 +1982,8 @@ type SLOBurnRateRule struct {
 	// and unique per monitor.
 	Name string `json:"name"`
 
-	// Alert priority level.
+	// Alert priority level: how soon a person needs to act on what an alert shows. The levels
+	// ascend in urgency from info to high.
 	Priority AlertPriority     `json:"priority"`
 	Type     SLORuleMemberType `json:"type"`
 
@@ -2186,7 +2188,8 @@ type SLOUnreadableRule struct {
 	// the name is then unknown.
 	Name string `json:"name,omitzero"`
 
-	// Alert priority level.
+	// Alert priority level: how soon a person needs to act on what an alert shows. The levels
+	// ascend in urgency from info to high.
 	Priority AlertPriority `json:"priority,omitzero"`
 
 	// The kind that the stored rule names. It is absent when the stored rule names no kind.

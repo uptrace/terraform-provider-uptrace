@@ -28,20 +28,25 @@ func AbsentPointsValues() []AbsentPoints {
 	}
 }
 
-// Alert priority level.
+// Alert priority level: how soon a person needs to act on what an alert shows. The levels
+// ascend in urgency from info to high.
 type AlertPriority string
 
 const (
-	// The lowest real level.
+	// Nobody needs to act: the alert records a change with no effect on users or on the
+	// service.
 	AlertPriorityInfo AlertPriority = "info"
 
-	// One level above info.
+	// A person can act within days: the effect is small or contained, and users barely notice
+	// it.
 	AlertPriorityLow AlertPriority = "low"
 
-	// One level above low.
+	// A person needs to act within hours: the service is degraded for some users, or will be
+	// if nothing changes.
 	AlertPriorityMedium AlertPriority = "medium"
 
-	// The highest real level.
+	// A person needs to act now: the service is down, loses data, or is degraded for many
+	// users.
 	AlertPriorityHigh AlertPriority = "high"
 )
 
@@ -212,10 +217,12 @@ const (
 	// What made the breach count - K of N, the window, a hysteresis band.
 	DiagnosticKindQualified DiagnosticKind = "qualified"
 
-	// Where the boundary came from - the fitted model, the pinned config, the promotion.
+	// Where the boundary or the priority came from - the fitted model, the pinned config, the
+	// promotion, the source signal.
 	DiagnosticKindProvenance DiagnosticKind = "provenance"
 
-	// How the stored priority and the mutations followed.
+	// How the priority of the event was decided, where a reader could not assume it - AI set
+	// it, or an escalation or a settle stepped it away from its base.
 	DiagnosticKindDecided DiagnosticKind = "decided"
 
 	// Why no verdict could be formed at all. It is the kind the blocked codes carry, and it is
