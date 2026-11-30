@@ -2613,12 +2613,9 @@ type User struct {
 	Name string `json:"name"`
 
 	// What kind of principal a user row holds.
-	Kind  UserKind `json:"kind"`
-	Email string   `json:"email"`
-
-	// Optional phone number given at registration. Empty when the user gave none.
-	Phone          string `json:"phone"`
-	EmailConfirmed bool   `json:"emailConfirmed"`
+	Kind           UserKind `json:"kind"`
+	Email          string   `json:"email"`
+	EmailConfirmed bool     `json:"emailConfirmed"`
 
 	// URL to the user's avatar image. Empty when the user has none, and the client falls back
 	// to Gravatar.
@@ -2636,6 +2633,13 @@ type User struct {
 
 	// Unix timestamp (milliseconds).
 	CreatedAt float64 `json:"createdAt"`
+
+	// Always empty: the account no longer holds a phone number. It stays for one release,
+	// because a client of the release before copies it into a profile save that its server
+	// requires it in.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Phone string `json:"phone"`
 }
 
 // Response from creating or processing an invitation. `invite` is a compact invite summary.
