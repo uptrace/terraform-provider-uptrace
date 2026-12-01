@@ -135,7 +135,10 @@ func (c *Client) CreateOrg(ctx context.Context, body CreateOrgBody) (*CreateOrgR
 // a membership by user id is removed, so this one no longer leads to a membership. Call
 // set_org_member (PUT /internal/v1/orgs/{org_id}/members/by-email) instead. It takes the
 // email, answers the same for every address that is not a member, and invites the person.
-// This operation is removed after one app minor release.
+// This operation is removed after one app minor release. Each request spends a daily budget
+// of the client address. Each invitation that is mailed also spends a daily budget of the
+// inviter and a budget of the address it is sent to; one that is not mailed gives them
+// back. Past any of them the request answers 429 and writes nothing.
 //
 // Deprecated: the contract marks this operation deprecated.
 func (c *Client) CreateOrglessInvite(ctx context.Context, body CreateOrglessInviteBody) (*CreateOrglessInviteResponse, error) {
@@ -531,7 +534,10 @@ func (c *Client) RemoveTeamUser(ctx context.Context, req RemoveTeamUserRequest) 
 // address, it creates or reactivates the invitation under the per-inviter cap and emails
 // it: a confirmed, an unconfirmed and a missing account get the same answer and the same
 // email, and so does a person who is a member only through an SSO provider. Requires org
-// admin. An admin cannot change their own role.
+// admin. An admin cannot change their own role. Each request spends a daily budget of the
+// client address. Each invitation that is mailed also spends a daily budget of the inviter
+// and a budget of the address it is sent to; one that is not mailed gives them back. Past
+// any of them the request answers 429 and writes nothing.
 func (c *Client) SetOrgMember(ctx context.Context, req SetOrgMemberRequest, body SetOrgMemberBody) (*SetOrgMemberResponse, error) {
 	return do[SetOrgMemberResponse](ctx, c.rt, call{
 		Method:      http.MethodPut,

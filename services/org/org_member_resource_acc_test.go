@@ -162,6 +162,13 @@ func testAccCheckOverride(project, level string) resource.TestCheckFunc {
 // contract states another table. For each refused pair it also checks that
 // the provider's sentence (org.OverrideRefusal) is the server's field detail
 // without the project, which the attribute path names.
+//
+// Every pair goes to one address. The first pair the server accepts creates
+// the pending invitation, and each later one updates it in place. The server
+// checks the level before it creates or updates the invitation, so a pair is
+// refused alike either way. An address per pair would make a fresh invitation
+// of each accepted pair, and each one spends the budget of invitation emails
+// of the seeded inviter, which refuses past 20 at once (invite:QS-17).
 func testAccCheckOverrideLevelsMatchServer(t *testing.T) resource.TestCheckFunc {
 	return func(s *terraform.State) error {
 		rs, ok := s.RootModule().Resources["uptrace_project.raised"]
@@ -183,18 +190,29 @@ func testAccCheckOverrideLevelsMatchServer(t *testing.T) resource.TestCheckFunc 
 			api.UserRoleViewer, api.UserRoleBillingManager, api.UserRoleCollaborator,
 		}
 		levels := []api.PermLevel{api.PermLevelNone, api.PermLevelView, api.PermLevelEdit, api.PermLevelAdmin}
+		email := testutil.AcceptanceTestUserEmail("acc-om-levels")
+		invited := false
+		cancel := func() error {
+			if !invited {
+				return nil
+			}
+			invited = false
+			if _, err := c.API.RemoveOrgMember(context.Background(),
+				api.RemoveOrgMemberRequest{OrgID: orgID, Email: email}); err != nil {
+				return fmt.Errorf("cancel the invitation of %s: %w", email, err)
+			}
+			return nil
+		}
+		// A failed check still cancels the invitation; its error is the one
+		// reported.
+		defer func() { _ = cancel() }()
 		for _, role := range roles {
 			for _, level := range levels {
-				email := testutil.AcceptanceTestUserEmail(fmt.Sprintf("acc-om-%s-%s", role, level))
 				overrides := []api.OrgMemberProjectOverride{{ProjectID: uint32(projectID), PermLevel: level}}
 				_, err := c.API.SetOrgMember(context.Background(), api.SetOrgMemberRequest{OrgID: orgID},
 					api.OrgMemberSetRequest{Email: email, Role: role, TeamIDs: []uint64{}, ProjectOverrides: &overrides})
 				if err == nil {
-					_, err := c.API.RemoveOrgMember(context.Background(),
-						api.RemoveOrgMemberRequest{OrgID: orgID, Email: email})
-					if err != nil {
-						return fmt.Errorf("cancel the invitation of %s: %w", email, err)
-					}
+					invited = true
 				}
 				if refused, want := err != nil, !org.IsValidOverride(role, level); refused != want {
 					return fmt.Errorf("role %s, level %s: the server refused it: %t, the provider refuses it: %t (%v)",
@@ -207,7 +225,7 @@ func testAccCheckOverrideLevelsMatchServer(t *testing.T) resource.TestCheckFunc 
 				}
 			}
 		}
-		return nil
+		return cancel()
 	}
 }
 
