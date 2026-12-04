@@ -21,7 +21,7 @@ type AlertmanagerChannelRequest struct {
 
 	// The monitors the channel delivers for. On an update the three states differ: omit it to
 	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all.
+	// them all. An id named twice is linked once, and each entry counts toward the bound.
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
 
@@ -391,7 +391,7 @@ type BaseNotificationChannelRequest struct {
 
 	// The monitors the channel delivers for. On an update the three states differ: omit it to
 	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all.
+	// them all. An id named twice is linked once, and each entry counts toward the bound.
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  string    `json:"condition,omitzero"`
 
@@ -524,7 +524,7 @@ type EmailChannelRequest struct {
 
 	// The monitors the channel delivers for. On an update the three states differ: omit it to
 	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all.
+	// them all. An id named twice is linked once, and each entry counts toward the bound.
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
 
@@ -550,10 +550,12 @@ type EmailParams struct {
 	// joiner is included without the channel being edited.
 	Everyone bool `json:"everyone"`
 
-	// Address the members of these teams.
+	// Address the members of these teams. An id named twice is kept once, and each entry
+	// counts toward the bound.
 	TeamIDs []uint64 `json:"teamIds"`
 
-	// Address these users directly.
+	// Address these users directly. An id named twice is kept once, and each entry counts
+	// toward the bound.
 	UserIDs []uint64 `json:"userIds"`
 }
 
@@ -846,7 +848,7 @@ type GoogleChatChannelRequest struct {
 
 	// The monitors the channel delivers for. On an update the three states differ: omit it to
 	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all.
+	// them all. An id named twice is linked once, and each entry counts toward the bound.
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
 
@@ -900,7 +902,7 @@ type IncidentioChannelRequest struct {
 
 	// The monitors the channel delivers for. On an update the three states differ: omit it to
 	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all.
+	// them all. An id named twice is linked once, and each entry counts toward the bound.
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
 
@@ -976,7 +978,7 @@ type MattermostChannelRequest struct {
 
 	// The monitors the channel delivers for. On an update the three states differ: omit it to
 	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all.
+	// them all. An id named twice is linked once, and each entry counts toward the bound.
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
 
@@ -1061,7 +1063,7 @@ type OpsgenieChannelRequest struct {
 
 	// The monitors the channel delivers for. On an update the three states differ: omit it to
 	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all.
+	// them all. An id named twice is linked once, and each entry counts toward the bound.
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
 
@@ -1460,7 +1462,7 @@ type PagerdutyChannelRequest struct {
 
 	// The monitors the channel delivers for. On an update the three states differ: omit it to
 	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all.
+	// them all. An id named twice is linked once, and each entry counts toward the bound.
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
 
@@ -1860,7 +1862,7 @@ type PushoverChannelRequest struct {
 
 	// The monitors the channel delivers for. On an update the three states differ: omit it to
 	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all.
+	// them all. An id named twice is linked once, and each entry counts toward the bound.
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
 
@@ -2267,7 +2269,7 @@ type ServicenowChannelRequest struct {
 
 	// The monitors the channel delivers for. On an update the three states differ: omit it to
 	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all.
+	// them all. An id named twice is linked once, and each entry counts toward the bound.
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
 
@@ -2333,7 +2335,7 @@ type SlackChannelRequest struct {
 
 	// The monitors the channel delivers for. On an update the three states differ: omit it to
 	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all.
+	// them all. An id named twice is linked once, and each entry counts toward the bound.
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
 
@@ -2436,7 +2438,7 @@ type TeamsChannelRequest struct {
 
 	// The monitors the channel delivers for. On an update the three states differ: omit it to
 	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all.
+	// them all. An id named twice is linked once, and each entry counts toward the bound.
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
 
@@ -2474,7 +2476,7 @@ type TelegramChannelRequest struct {
 
 	// The monitors the channel delivers for. On an update the three states differ: omit it to
 	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all.
+	// them all. An id named twice is linked once, and each entry counts toward the bound.
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
 
@@ -2677,7 +2679,7 @@ type WebhookChannelRequest struct {
 
 	// The monitors the channel delivers for. On an update the three states differ: omit it to
 	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all.
+	// them all. An id named twice is linked once, and each entry counts toward the bound.
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
 
