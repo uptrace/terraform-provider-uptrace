@@ -431,9 +431,6 @@ const (
 	// out which accounts exist.
 	ErrorCodeInvalidCredentials ErrorCode = "invalid_credentials"
 
-	// A live account already holds the address.
-	ErrorCodeEmailTaken ErrorCode = "email_taken"
-
 	// The account must confirm its address before it logs in.
 	ErrorCodeConfirmEmail ErrorCode = "confirm_email"
 
@@ -701,7 +698,6 @@ func ErrorCodeValues() []ErrorCode {
 		ErrorCodeUserNotFound,
 		ErrorCodeTokenRequired,
 		ErrorCodeInvalidCredentials,
-		ErrorCodeEmailTaken,
 		ErrorCodeConfirmEmail,
 		ErrorCodeIncorrectPassword,
 		ErrorCodeCredentialExpired,
