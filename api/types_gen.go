@@ -217,7 +217,8 @@ type BaseMetricParamsInput struct {
 	// The query result column a metric monitor evaluates, and its display unit.
 	Column *MonitorColumn `json:"column,omitzero"`
 
-	// Resolution in milliseconds.
+	// Resolution in milliseconds. From preaggGranularityMs up, a new resolution must be a
+	// whole multiple of it; a saved one off that grid keeps evaluating.
 	Resolution int64 `json:"resolution,omitzero"`
 
 	// Width of the evaluation window, in points. Omit it and the server defaults it; a value
@@ -2176,7 +2177,9 @@ type SLOMonitorParamsInput struct {
 	// identically. Omit it for an ungrouped monitor.
 	Grouping []string `json:"grouping,omitempty"`
 
-	// The aggregation interval for each evaluation point, in milliseconds.
+	// The aggregation interval for each evaluation point, in milliseconds. From
+	// BaseMetricParamsInput's preaggGranularityMs up, a new resolution must be a whole
+	// multiple of it; a saved one off that grid keeps evaluating.
 	Resolution int64 `json:"resolution"`
 
 	// The SLO target as a fraction, for example 0.999. It is strictly between 0 and 1 and must
