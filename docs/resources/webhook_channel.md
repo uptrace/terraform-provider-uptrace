@@ -32,6 +32,14 @@ resource "uptrace_webhook_channel" "example" {
     source   = "uptrace"
     severity = "high"
   })
+
+  # The endpoint takes every notification of an alert storm. Omit rate_limit for
+  # the default of 100 an hour with a burst of 20.
+  rate_limit = {
+    mode     = "custom"
+    per_hour = 3600
+    burst    = 200
+  }
 }
 ```
 
@@ -51,11 +59,24 @@ resource "uptrace_webhook_channel" "example" {
 - `match_all` (Boolean) Match all monitors. If false, only the monitors in monitor_ids, or the monitors that name the channel in their channel_ids, route here.
 - `monitor_ids` (Set of String) Monitor IDs to match when match_all is false. Omit to leave the links alone, as when monitors name the channel in their channel_ids; set [] to detach every monitor.
 - `payload` (String) Optional JSON object sent as the webhook payload. Use jsonencode() to construct.
+- `rate_limit` (Attributes) How many notifications the channel delivers. Omit it for the default limit: 100 notifications an hour with a burst of 20, or 30 an hour with a burst of 10 for an email channel. A notification past the limit is not sent and is not retried, except the resolve of an alert in an incident tool. (see [below for nested schema](#nestedatt--rate_limit))
 
 ### Read-Only
 
 - `id` (String) Channel ID.
 - `status` (String) Channel status (delivering, paused, disabled, draft).
+
+<a id="nestedatt--rate_limit"></a>
+### Nested Schema for `rate_limit`
+
+Required:
+
+- `mode` (String) custom applies per_hour and burst; off sends every notification.
+
+Optional:
+
+- `burst` (Number) Notifications sent at once before the hourly rate applies, 1 to 10000. Required when mode is custom.
+- `per_hour` (Number) Notifications an hour, 1 to 100000. Required when mode is custom.
 
 ## Import
 

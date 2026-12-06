@@ -35,6 +35,7 @@ type mattermostChannelModel struct {
 	Status     types.String `tfsdk:"status"`
 	MatchAll   types.Bool   `tfsdk:"match_all"`
 	Condition  types.String `tfsdk:"condition"`
+	RateLimit  types.Object `tfsdk:"rate_limit"`
 	Priorities types.List   `tfsdk:"priorities"`
 	MonitorIDs types.Set    `tfsdk:"monitor_ids"`
 
@@ -134,7 +135,7 @@ func buildMattermostRequest(ctx context.Context, m *mattermostChannelModel) (*ch
 
 	body := &channelRequest{Type: "mattermost"}
 	diags.Append(buildSharedRequest(ctx, sharedFields{
-		Name: &m.Name, MatchAll: &m.MatchAll, Condition: &m.Condition,
+		Name: &m.Name, MatchAll: &m.MatchAll, Condition: &m.Condition, RateLimit: &m.RateLimit,
 		Priorities: &m.Priorities, MonitorIDs: &m.MonitorIDs,
 	}, body)...)
 	if diags.HasError() {
@@ -158,7 +159,7 @@ func applyMattermostToModel(ctx context.Context, ch *channelResponse, dst *matte
 
 	diags.Append(applyShared(ctx, ch, sharedFields{
 		ID: &dst.ID, Name: &dst.Name, Status: &dst.Status,
-		MatchAll: &dst.MatchAll, Condition: &dst.Condition,
+		MatchAll: &dst.MatchAll, Condition: &dst.Condition, RateLimit: &dst.RateLimit,
 		Priorities: &dst.Priorities, MonitorIDs: &dst.MonitorIDs,
 	})...)
 	if diags.HasError() {

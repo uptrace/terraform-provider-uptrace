@@ -17,4 +17,12 @@ resource "uptrace_webhook_channel" "example" {
     source   = "uptrace"
     severity = "high"
   })
+
+  # The endpoint takes every notification of an alert storm. Omit rate_limit for
+  # the default of 100 an hour with a burst of 20.
+  rate_limit = {
+    mode     = "custom"
+    per_hour = 3600
+    burst    = 200
+  }
 }

@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -17,12 +19,34 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 
 	"github.com/uptrace/terraform/api"
 	"github.com/uptrace/terraform/tfutil"
 )
 
 var channelPriorities = []string{"info", "low", "medium", "high"}
+
+// rateLimitModes are the modes rate_limit states. The default is the absence
+// of rate_limit, so that a configuration that omits it brings the channel back
+// to the default rather than keeping a limit set elsewhere.
+var rateLimitModes = []string{
+	string(api.NotificationChannelRateLimitModeCustom),
+	string(api.NotificationChannelRateLimitModeOff),
+}
+
+// rateLimitModel is the rate_limit block.
+type rateLimitModel struct {
+	Mode    types.String `tfsdk:"mode"`
+	PerHour types.Int64  `tfsdk:"per_hour"`
+	Burst   types.Int64  `tfsdk:"burst"`
+}
+
+var rateLimitAttrTypes = map[string]attr.Type{
+	"mode":     types.StringType,
+	"per_hour": types.Int64Type,
+	"burst":    types.Int64Type,
+}
 
 // sharedAttributes returns the schema attributes common to every typed
 // notification-channel resource. Each concrete resource appends its own
@@ -61,6 +85,32 @@ func sharedAttributes() map[string]schema.Attribute {
 			Optional:    true,
 			Description: "Alert condition expression.",
 		},
+		"rate_limit": schema.SingleNestedAttribute{
+			Optional: true,
+			Description: "How many notifications the channel delivers. Omit it for the default " +
+				"limit: 100 notifications an hour with a burst of 20, or 30 an hour with a burst " +
+				"of 10 for an email channel. A notification past the limit is not sent and is " +
+				"not retried, except the resolve of an alert in an incident tool.",
+			Attributes: map[string]schema.Attribute{
+				"mode": schema.StringAttribute{
+					Required:    true,
+					Description: "custom applies per_hour and burst; off sends every notification.",
+					Validators:  []validator.String{stringvalidator.OneOf(rateLimitModes...)},
+				},
+				"per_hour": schema.Int64Attribute{
+					Optional:    true,
+					Description: "Notifications an hour, 1 to 100000. Required when mode is custom.",
+					Validators:  []validator.Int64{int64validator.Between(1, 100_000)},
+				},
+				"burst": schema.Int64Attribute{
+					Optional: true,
+					Description: "Notifications sent at once before the hourly rate applies, " +
+						"1 to 10000. Required when mode is custom.",
+					Validators: []validator.Int64{int64validator.Between(1, 10_000)},
+				},
+			},
+			Validators: []validator.Object{rateLimitValidator{}},
+		},
 		"priorities": schema.ListAttribute{
 			Required:    true,
 			ElementType: types.StringType,
@@ -89,6 +139,7 @@ type sharedFields struct {
 	Status     *types.String
 	MatchAll   *types.Bool
 	Condition  *types.String
+	RateLimit  *types.Object
 	Priorities *types.List
 	MonitorIDs *types.Set
 }
@@ -108,6 +159,8 @@ func applyShared(ctx context.Context, ch *channelResponse, f sharedFields) diag.
 	} else {
 		*f.Condition = types.StringNull()
 	}
+
+	diags.Append(applyRateLimit(ctx, ch.RateLimit, f.RateLimit)...)
 
 	if len(ch.Priorities) > 0 {
 		vals := make([]types.String, len(ch.Priorities))
@@ -158,6 +211,13 @@ func buildSharedRequest(ctx context.Context, f sharedFields, body *channelReques
 	}
 	body.Condition = &condition
 
+	rateLimit, d := buildRateLimit(ctx, *f.RateLimit)
+	diags.Append(d...)
+	if diags.HasError() {
+		return diags
+	}
+	body.RateLimit = rateLimit
+
 	var priorities []types.String
 	diags.Append(f.Priorities.ElementsAs(ctx, &priorities, false)...)
 	if diags.HasError() {
@@ -192,6 +252,52 @@ func buildSharedRequest(ctx context.Context, f sharedFields, body *channelReques
 		}
 	}
 
+	return diags
+}
+
+// buildRateLimit converts rate_limit. It is always sent: a null rate_limit is
+// the default mode, so removing the block from the configuration brings the
+// channel back to the default limit.
+func buildRateLimit(
+	ctx context.Context, v types.Object,
+) (*api.NotificationChannelRateLimit, diag.Diagnostics) {
+	if v.IsNull() || v.IsUnknown() {
+		return &api.NotificationChannelRateLimit{Mode: api.NotificationChannelRateLimitModeDefault}, nil
+	}
+	var m rateLimitModel
+	diags := v.As(ctx, &m, basetypes.ObjectAsOptions{})
+	if diags.HasError() {
+		return nil, diags
+	}
+	return &api.NotificationChannelRateLimit{
+		Mode:    api.NotificationChannelRateLimitMode(m.Mode.ValueString()),
+		PerHour: int(m.PerHour.ValueInt64()),
+		Burst:   int(m.Burst.ValueInt64()),
+	}, diags
+}
+
+// applyRateLimit writes the served rate limit into dst: null for the default
+// mode, which is how a configuration states it.
+func applyRateLimit(
+	ctx context.Context, rl api.NotificationChannelRateLimit, dst *types.Object,
+) diag.Diagnostics {
+	if rl.Mode == api.NotificationChannelRateLimitModeDefault || rl.Mode == "" {
+		*dst = types.ObjectNull(rateLimitAttrTypes)
+		return nil
+	}
+	m := rateLimitModel{
+		Mode:    types.StringValue(string(rl.Mode)),
+		PerHour: types.Int64Null(),
+		Burst:   types.Int64Null(),
+	}
+	if rl.PerHour != 0 {
+		m.PerHour = types.Int64Value(int64(rl.PerHour))
+	}
+	if rl.Burst != 0 {
+		m.Burst = types.Int64Value(int64(rl.Burst))
+	}
+	v, diags := types.ObjectValueFrom(ctx, rateLimitAttrTypes, m)
+	*dst = v
 	return diags
 }
 

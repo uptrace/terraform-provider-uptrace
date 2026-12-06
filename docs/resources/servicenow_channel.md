@@ -63,6 +63,7 @@ resource "uptrace_servicenow_channel" "example" {
 - `monitor_ids` (Set of String) Monitor IDs to match when match_all is false. Omit to leave the links alone, as when monitors name the channel in their channel_ids; set [] to detach every monitor.
 - `notify` (String) Notify setting (1 or 2).
 - `opened_by` (String) Opened by user.
+- `rate_limit` (Attributes) How many notifications the channel delivers. Omit it for the default limit: 100 notifications an hour with a burst of 20, or 30 an hour with a burst of 10 for an email channel. A notification past the limit is not sent and is not retried, except the resolve of an alert in an incident tool. (see [below for nested schema](#nestedatt--rate_limit))
 - `severity` (String) Incident severity (1-5).
 - `subcategory` (String) Incident subcategory.
 - `urgency` (String) Incident urgency (1, 2, or 3).
@@ -71,6 +72,18 @@ resource "uptrace_servicenow_channel" "example" {
 
 - `id` (String) Channel ID.
 - `status` (String) Channel status (delivering, paused, disabled, draft).
+
+<a id="nestedatt--rate_limit"></a>
+### Nested Schema for `rate_limit`
+
+Required:
+
+- `mode` (String) custom applies per_hour and burst; off sends every notification.
+
+Optional:
+
+- `burst` (Number) Notifications sent at once before the hourly rate applies, 1 to 10000. Required when mode is custom.
+- `per_hour` (Number) Notifications an hour, 1 to 100000. Required when mode is custom.
 
 ## Import
 

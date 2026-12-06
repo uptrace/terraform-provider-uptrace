@@ -25,6 +25,14 @@ type AlertmanagerChannelRequest struct {
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
 
+	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
+	// that refills at perHour an hour. A notification past the limit is not sent and is not
+	// retried: the channel's log records it as rate_limited. Only the resolve of an alert in
+	// an incident tool (PagerDuty, Opsgenie, incident.io, Alertmanager) is retried, because
+	// the incident stays open without it. Turn the limit off, or raise it, for a destination
+	// that takes every notification of a storm.
+	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
+
 	// Alert priorities this channel delivers. At least one is required.
 	Priorities []AlertPriority `json:"priorities"`
 
@@ -376,6 +384,14 @@ type BaseNotificationChannel struct {
 	MatchAll  bool   `json:"matchAll"`
 	Condition string `json:"condition"`
 
+	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
+	// that refills at perHour an hour. A notification past the limit is not sent and is not
+	// retried: the channel's log records it as rate_limited. Only the resolve of an alert in
+	// an incident tool (PagerDuty, Opsgenie, incident.io, Alertmanager) is retried, because
+	// the incident stays open without it. Turn the limit off, or raise it, for a destination
+	// that takes every notification of a storm.
+	RateLimit NotificationChannelRateLimit `json:"rateLimit"`
+
 	// Alert priorities this channel delivers. At least one is required.
 	Priorities []AlertPriority `json:"priorities"`
 
@@ -384,7 +400,8 @@ type BaseNotificationChannel struct {
 }
 
 // What every notification-channel create or update body states, whatever the transport. The
-// type and the params it selects are on the member.
+// type and the params it selects are on the member. An update that omits rateLimit keeps
+// the stored one, and a create that omits it gets the default limit.
 type BaseNotificationChannelRequest struct {
 	Name     string `json:"name"`
 	MatchAll bool   `json:"matchAll,omitzero"`
@@ -394,6 +411,14 @@ type BaseNotificationChannelRequest struct {
 	// them all. An id named twice is linked once, and each entry counts toward the bound.
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  string    `json:"condition,omitzero"`
+
+	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
+	// that refills at perHour an hour. A notification past the limit is not sent and is not
+	// retried: the channel's log records it as rate_limited. Only the resolve of an alert in
+	// an incident tool (PagerDuty, Opsgenie, incident.io, Alertmanager) is retried, because
+	// the incident stays open without it. Turn the limit off, or raise it, for a destination
+	// that takes every notification of a storm.
+	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
 
 	// Alert priorities this channel delivers. At least one is required.
 	Priorities []AlertPriority `json:"priorities"`
@@ -527,6 +552,14 @@ type EmailChannelRequest struct {
 	// them all. An id named twice is linked once, and each entry counts toward the bound.
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
+
+	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
+	// that refills at perHour an hour. A notification past the limit is not sent and is not
+	// retried: the channel's log records it as rate_limited. Only the resolve of an alert in
+	// an incident tool (PagerDuty, Opsgenie, incident.io, Alertmanager) is retried, because
+	// the incident stays open without it. Turn the limit off, or raise it, for a destination
+	// that takes every notification of a storm.
+	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
 
 	// Alert priorities this channel delivers. At least one is required.
 	Priorities []AlertPriority `json:"priorities"`
@@ -852,6 +885,14 @@ type GoogleChatChannelRequest struct {
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
 
+	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
+	// that refills at perHour an hour. A notification past the limit is not sent and is not
+	// retried: the channel's log records it as rate_limited. Only the resolve of an alert in
+	// an incident tool (PagerDuty, Opsgenie, incident.io, Alertmanager) is retried, because
+	// the incident stays open without it. Turn the limit off, or raise it, for a destination
+	// that takes every notification of a storm.
+	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
+
 	// Alert priorities this channel delivers. At least one is required.
 	Priorities []AlertPriority `json:"priorities"`
 
@@ -905,6 +946,14 @@ type IncidentioChannelRequest struct {
 	// them all. An id named twice is linked once, and each entry counts toward the bound.
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
+
+	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
+	// that refills at perHour an hour. A notification past the limit is not sent and is not
+	// retried: the channel's log records it as rate_limited. Only the resolve of an alert in
+	// an incident tool (PagerDuty, Opsgenie, incident.io, Alertmanager) is retried, because
+	// the incident stays open without it. Turn the limit off, or raise it, for a destination
+	// that takes every notification of a storm.
+	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
 
 	// Alert priorities this channel delivers. At least one is required.
 	Priorities []AlertPriority `json:"priorities"`
@@ -982,6 +1031,14 @@ type MattermostChannelRequest struct {
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
 
+	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
+	// that refills at perHour an hour. A notification past the limit is not sent and is not
+	// retried: the channel's log records it as rate_limited. Only the resolve of an alert in
+	// an incident tool (PagerDuty, Opsgenie, incident.io, Alertmanager) is retried, because
+	// the incident stays open without it. Turn the limit off, or raise it, for a destination
+	// that takes every notification of a storm.
+	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
+
 	// Alert priorities this channel delivers. At least one is required.
 	Priorities []AlertPriority `json:"priorities"`
 
@@ -1038,6 +1095,24 @@ type MonitorSummaryResponse struct {
 	Monitor MonitorSummary `json:"monitor"`
 }
 
+// How many notifications a channel delivers. The limit is a token bucket of burst tokens
+// that refills at perHour an hour. A notification past the limit is not sent and is not
+// retried: the channel's log records it as rate_limited. Only the resolve of an alert in an
+// incident tool (PagerDuty, Opsgenie, incident.io, Alertmanager) is retried, because the
+// incident stays open without it. Turn the limit off, or raise it, for a destination that
+// takes every notification of a storm.
+type NotificationChannelRateLimit struct {
+	// Which rate limit a notification channel delivers under.
+	Mode NotificationChannelRateLimitMode `json:"mode"`
+
+	// Notifications an hour, 1 to 100000. Set only when mode is custom.
+	PerHour int `json:"perHour,omitzero"`
+
+	// Notifications sent at once before the hourly rate applies, 1 to 10000. Set only when
+	// mode is custom.
+	Burst int `json:"burst,omitzero"`
+}
+
 // The notification channel an operation on one channel answers with.
 type NotificationChannelResponse struct {
 	// One notification channel, as a single-channel response serves it. The type field selects
@@ -1066,6 +1141,14 @@ type OpsgenieChannelRequest struct {
 	// them all. An id named twice is linked once, and each entry counts toward the bound.
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
+
+	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
+	// that refills at perHour an hour. A notification past the limit is not sent and is not
+	// retried: the channel's log records it as rate_limited. Only the resolve of an alert in
+	// an incident tool (PagerDuty, Opsgenie, incident.io, Alertmanager) is retried, because
+	// the incident stays open without it. Turn the limit off, or raise it, for a destination
+	// that takes every notification of a storm.
+	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
 
 	// Alert priorities this channel delivers. At least one is required.
 	Priorities []AlertPriority `json:"priorities"`
@@ -1466,6 +1549,14 @@ type PagerdutyChannelRequest struct {
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
 
+	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
+	// that refills at perHour an hour. A notification past the limit is not sent and is not
+	// retried: the channel's log records it as rate_limited. Only the resolve of an alert in
+	// an incident tool (PagerDuty, Opsgenie, incident.io, Alertmanager) is retried, because
+	// the incident stays open without it. Turn the limit off, or raise it, for a destination
+	// that takes every notification of a storm.
+	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
+
 	// Alert priorities this channel delivers. At least one is required.
 	Priorities []AlertPriority `json:"priorities"`
 
@@ -1865,6 +1956,14 @@ type PushoverChannelRequest struct {
 	// them all. An id named twice is linked once, and each entry counts toward the bound.
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
+
+	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
+	// that refills at perHour an hour. A notification past the limit is not sent and is not
+	// retried: the channel's log records it as rate_limited. Only the resolve of an alert in
+	// an incident tool (PagerDuty, Opsgenie, incident.io, Alertmanager) is retried, because
+	// the incident stays open without it. Turn the limit off, or raise it, for a destination
+	// that takes every notification of a storm.
+	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
 
 	// Alert priorities this channel delivers. At least one is required.
 	Priorities []AlertPriority `json:"priorities"`
@@ -2273,6 +2372,14 @@ type ServicenowChannelRequest struct {
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
 
+	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
+	// that refills at perHour an hour. A notification past the limit is not sent and is not
+	// retried: the channel's log records it as rate_limited. Only the resolve of an alert in
+	// an incident tool (PagerDuty, Opsgenie, incident.io, Alertmanager) is retried, because
+	// the incident stays open without it. Turn the limit off, or raise it, for a destination
+	// that takes every notification of a storm.
+	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
+
 	// Alert priorities this channel delivers. At least one is required.
 	Priorities []AlertPriority `json:"priorities"`
 
@@ -2338,6 +2445,14 @@ type SlackChannelRequest struct {
 	// them all. An id named twice is linked once, and each entry counts toward the bound.
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
+
+	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
+	// that refills at perHour an hour. A notification past the limit is not sent and is not
+	// retried: the channel's log records it as rate_limited. Only the resolve of an alert in
+	// an incident tool (PagerDuty, Opsgenie, incident.io, Alertmanager) is retried, because
+	// the incident stays open without it. Turn the limit off, or raise it, for a destination
+	// that takes every notification of a storm.
+	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
 
 	// Alert priorities this channel delivers. At least one is required.
 	Priorities []AlertPriority `json:"priorities"`
@@ -2442,6 +2557,14 @@ type TeamsChannelRequest struct {
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
 
+	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
+	// that refills at perHour an hour. A notification past the limit is not sent and is not
+	// retried: the channel's log records it as rate_limited. Only the resolve of an alert in
+	// an incident tool (PagerDuty, Opsgenie, incident.io, Alertmanager) is retried, because
+	// the incident stays open without it. Turn the limit off, or raise it, for a destination
+	// that takes every notification of a storm.
+	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
+
 	// Alert priorities this channel delivers. At least one is required.
 	Priorities []AlertPriority `json:"priorities"`
 
@@ -2479,6 +2602,14 @@ type TelegramChannelRequest struct {
 	// them all. An id named twice is linked once, and each entry counts toward the bound.
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
+
+	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
+	// that refills at perHour an hour. A notification past the limit is not sent and is not
+	// retried: the channel's log records it as rate_limited. Only the resolve of an alert in
+	// an incident tool (PagerDuty, Opsgenie, incident.io, Alertmanager) is retried, because
+	// the incident stays open without it. Turn the limit off, or raise it, for a destination
+	// that takes every notification of a storm.
+	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
 
 	// Alert priorities this channel delivers. At least one is required.
 	Priorities []AlertPriority `json:"priorities"`
@@ -2682,6 +2813,14 @@ type WebhookChannelRequest struct {
 	// them all. An id named twice is linked once, and each entry counts toward the bound.
 	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
 	Condition  *string   `json:"condition,omitzero"`
+
+	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
+	// that refills at perHour an hour. A notification past the limit is not sent and is not
+	// retried: the channel's log records it as rate_limited. Only the resolve of an alert in
+	// an incident tool (PagerDuty, Opsgenie, incident.io, Alertmanager) is retried, because
+	// the incident stays open without it. Turn the limit off, or raise it, for a destination
+	// that takes every notification of a storm.
+	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
 
 	// Alert priorities this channel delivers. At least one is required.
 	Priorities []AlertPriority `json:"priorities"`

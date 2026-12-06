@@ -65,6 +65,7 @@ resource "uptrace_email_channel" "oncall" {
 - `everyone` (Boolean) Email every member of the project, resolved on each delivery, so a later member is included. Conflicts with team_ids and user_ids.
 - `match_all` (Boolean) Match all monitors. If false, only the monitors in monitor_ids, or the monitors that name the channel in their channel_ids, route here.
 - `monitor_ids` (Set of String) Monitor IDs to match when match_all is false. Omit to leave the links alone, as when monitors name the channel in their channel_ids; set [] to detach every monitor.
+- `rate_limit` (Attributes) How many notifications the channel delivers. Omit it for the default limit: 100 notifications an hour with a burst of 20, or 30 an hour with a burst of 10 for an email channel. A notification past the limit is not sent and is not retried, except the resolve of an alert in an incident tool. (see [below for nested schema](#nestedatt--rate_limit))
 - `team_ids` (Set of String) IDs of the teams whose members get the email. Set everyone, or at least one of team_ids and user_ids.
 - `user_ids` (Set of String) IDs of the users who get the email. Set everyone, or at least one of team_ids and user_ids.
 
@@ -72,6 +73,18 @@ resource "uptrace_email_channel" "oncall" {
 
 - `id` (String) Channel ID.
 - `status` (String) Channel status (delivering, paused, disabled, draft).
+
+<a id="nestedatt--rate_limit"></a>
+### Nested Schema for `rate_limit`
+
+Required:
+
+- `mode` (String) custom applies per_hour and burst; off sends every notification.
+
+Optional:
+
+- `burst` (Number) Notifications sent at once before the hourly rate applies, 1 to 10000. Required when mode is custom.
+- `per_hour` (Number) Notifications an hour, 1 to 100000. Required when mode is custom.
 
 ## Import
 

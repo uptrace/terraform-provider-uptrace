@@ -9,6 +9,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 )
 
 // jsonObjectValidator ensures a string attribute parses as a JSON object
@@ -71,4 +72,44 @@ func requireField(v types.String, p path.Path, reason string, diags *diag.Diagno
 			p.String()+" must be set when "+reason+".",
 		)
 	}
+}
+
+// rateLimitValidator holds rate_limit to the rule the server enforces:
+// per_hour and burst are both set under mode "custom" and neither under any
+// other mode. It runs at plan time, so a configuration the server would refuse
+// fails before an apply.
+type rateLimitValidator struct{}
+
+func (rateLimitValidator) Description(context.Context) string {
+	return `per_hour and burst must both be set when mode is "custom", and neither otherwise`
+}
+
+func (v rateLimitValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (rateLimitValidator) ValidateObject(ctx context.Context, req validator.ObjectRequest, resp *validator.ObjectResponse) {
+	if !fieldIsSet(req.ConfigValue) {
+		return
+	}
+	var m rateLimitModel
+	resp.Diagnostics.Append(req.ConfigValue.As(ctx, &m, basetypes.ObjectAsOptions{
+		UnhandledUnknownAsEmpty: true,
+	})...)
+	if resp.Diagnostics.HasError() || m.Mode.IsUnknown() {
+		return
+	}
+	if m.Mode.ValueString() == "custom" {
+		for name, v := range map[string]types.Int64{"per_hour": m.PerHour, "burst": m.Burst} {
+			if v.IsNull() {
+				resp.Diagnostics.AddAttributeError(req.Path.AtName(name),
+					"rate_limit."+name+" is required",
+					"rate_limit."+name+` must be set when mode is "custom".`)
+			}
+		}
+		return
+	}
+	reason := fmt.Sprintf("mode is %q", m.Mode.ValueString())
+	forbidField(m.PerHour, req.Path.AtName("per_hour"), reason, &resp.Diagnostics)
+	forbidField(m.Burst, req.Path.AtName("burst"), reason, &resp.Diagnostics)
 }

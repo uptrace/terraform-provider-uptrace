@@ -37,7 +37,8 @@ func TestApplyShared_monitorIDsExplicitEmptyPreserved(t *testing.T) {
 		monitorIDs                  = priorEmpty
 	)
 	diags := applyShared(context.Background(), ch, sharedFields{
-		ID: &id, Name: &name, Status: &status, MatchAll: &matchAll,
+		RateLimit: new(types.Object),
+		ID:        &id, Name: &name, Status: &status, MatchAll: &matchAll,
 		Condition: &condition, Priorities: &priorities, MonitorIDs: &monitorIDs,
 	})
 	require.False(t, diags.HasError(), "unexpected errors: %v", diags)
@@ -57,7 +58,8 @@ func TestApplyShared_monitorIDsNilBecomesNull(t *testing.T) {
 		monitorIDs                  = types.SetNull(types.StringType)
 	)
 	diags := applyShared(context.Background(), ch, sharedFields{
-		ID: &id, Name: &name, Status: &status, MatchAll: &matchAll,
+		RateLimit: new(types.Object),
+		ID:        &id, Name: &name, Status: &status, MatchAll: &matchAll,
 		Condition: &condition, Priorities: &priorities, MonitorIDs: &monitorIDs,
 	})
 	require.False(t, diags.HasError())
@@ -76,7 +78,8 @@ func TestApplyShared_unsetMonitorIDsIgnoreLinksFromMonitors(t *testing.T) {
 		monitorIDs                  = types.SetNull(types.StringType)
 	)
 	diags := applyShared(context.Background(), ch, sharedFields{
-		ID: &id, Name: &name, Status: &status, MatchAll: &matchAll,
+		RateLimit: new(types.Object),
+		ID:        &id, Name: &name, Status: &status, MatchAll: &matchAll,
 		Condition: &condition, Priorities: &priorities, MonitorIDs: &monitorIDs,
 	})
 	require.False(t, diags.HasError())
@@ -95,7 +98,8 @@ func TestApplyShared_conditionNilBecomesNull(t *testing.T) {
 		monitorIDs                  = types.SetNull(types.StringType)
 	)
 	diags := applyShared(context.Background(), ch, sharedFields{
-		ID: &id, Name: &name, Status: &status, MatchAll: &matchAll,
+		RateLimit: new(types.Object),
+		ID:        &id, Name: &name, Status: &status, MatchAll: &matchAll,
 		Condition: &condition, Priorities: &priorities, MonitorIDs: &monitorIDs,
 	})
 	require.False(t, diags.HasError())
@@ -114,7 +118,8 @@ func TestApplyShared_matchAllFollowsAPI(t *testing.T) {
 		monitorIDs                  = types.SetNull(types.StringType)
 	)
 	diags := applyShared(context.Background(), ch, sharedFields{
-		ID: &id, Name: &name, Status: &status, MatchAll: &matchAll,
+		RateLimit: new(types.Object),
+		ID:        &id, Name: &name, Status: &status, MatchAll: &matchAll,
 		Condition: &condition, Priorities: &priorities, MonitorIDs: &monitorIDs,
 	})
 	require.False(t, diags.HasError())
@@ -132,7 +137,8 @@ func TestBuildSharedRequest_monitorIDsInvalidIDEmitsDiagnostic(t *testing.T) {
 
 	body := &channelRequest{}
 	diags := buildSharedRequest(context.Background(), sharedFields{
-		Name: &name, MatchAll: &matchAll, Condition: &condition,
+		RateLimit: new(types.Object),
+		Name:      &name, MatchAll: &matchAll, Condition: &condition,
 		Priorities: &priorities, MonitorIDs: &badIDs,
 	}, body)
 	require.True(t, diags.HasError(), "non-numeric monitor_id must emit a diagnostic")
@@ -152,7 +158,8 @@ func TestBuildSharedRequest_prioritiesRoundTrip(t *testing.T) {
 
 	body := &channelRequest{}
 	diags := buildSharedRequest(context.Background(), sharedFields{
-		Name: &name, MatchAll: &matchAll, Condition: &condition,
+		RateLimit: new(types.Object),
+		Name:      &name, MatchAll: &matchAll, Condition: &condition,
 		Priorities: &priorities, MonitorIDs: &monitorIDs,
 	}, body)
 	require.False(t, diags.HasError())
@@ -175,7 +182,8 @@ func TestBuildSharedRequest_nullConditionClears(t *testing.T) {
 
 	body := &channelRequest{}
 	diags := buildSharedRequest(context.Background(), sharedFields{
-		Name: &name, MatchAll: &matchAll, Condition: &condition,
+		RateLimit: new(types.Object),
+		Name:      &name, MatchAll: &matchAll, Condition: &condition,
 		Priorities: &priorities, MonitorIDs: &monitorIDs,
 	}, body)
 	require.False(t, diags.HasError())
@@ -191,6 +199,7 @@ func TestChannelRequest_toAPIKeepsEveryKey(t *testing.T) {
 		Name:       "tg",
 		MonitorIDs: &[]uint64{},
 		Condition:  &condition,
+		RateLimit:  &api.NotificationChannelRateLimit{Mode: api.NotificationChannelRateLimitModeDefault},
 		Priorities: []api.AlertPriority{"high"},
 		Type:       "telegram",
 		Params:     api.TelegramParams{ChatID: -100},
@@ -207,6 +216,8 @@ func TestChannelRequest_toAPIKeepsEveryKey(t *testing.T) {
 	require.Equal(t, "tg", got["name"])
 	require.Equal(t, []any{}, got["monitorIds"], "an empty list must be sent, not omitted")
 	require.Equal(t, "", got["condition"], "an empty condition must be sent, not omitted")
+	require.Equal(t, map[string]any{"mode": "default"}, got["rateLimit"],
+		"the default mode must be sent, so a removed rate_limit resets the channel")
 	require.Equal(t, map[string]any{"chatId": float64(-100)}, got["params"])
 }
 
@@ -359,6 +370,93 @@ func TestSharedAttributes_refuseANullElement(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			require.True(t, validate(name, types.StringNull()).HasError(), "a null element must not reach the apply")
 			require.False(t, validate(name, types.StringUnknown()).HasError(), "an unknown element is settled at apply")
+		})
+	}
+}
+
+// --- rate_limit ---
+
+func TestBuildRateLimit_nullSendsTheDefault(t *testing.T) {
+	got, diags := buildRateLimit(context.Background(), types.ObjectNull(rateLimitAttrTypes))
+	require.False(t, diags.HasError(), "unexpected errors: %v", diags)
+	require.Equal(t, &api.NotificationChannelRateLimit{Mode: api.NotificationChannelRateLimitModeDefault}, got,
+		"a configuration without rate_limit brings the channel back to the default")
+}
+
+func TestRateLimit_roundTrip(t *testing.T) {
+	ctx := context.Background()
+	for _, served := range []api.NotificationChannelRateLimit{
+		{Mode: api.NotificationChannelRateLimitModeCustom, PerHour: 600, Burst: 50},
+		{Mode: api.NotificationChannelRateLimitModeOff},
+	} {
+		var state types.Object
+		diags := applyRateLimit(ctx, served, &state)
+		require.False(t, diags.HasError(), "unexpected errors: %v", diags)
+		require.False(t, state.IsNull(), "mode %q is stated in the configuration", served.Mode)
+
+		sent, diags := buildRateLimit(ctx, state)
+		require.False(t, diags.HasError(), "unexpected errors: %v", diags)
+		require.Equal(t, &served, sent)
+	}
+}
+
+func TestApplyRateLimit_defaultIsNull(t *testing.T) {
+	state := types.ObjectValueMust(rateLimitAttrTypes, map[string]attr.Value{
+		"mode": types.StringValue("off"), "per_hour": types.Int64Null(), "burst": types.Int64Null(),
+	})
+	diags := applyRateLimit(context.Background(),
+		api.NotificationChannelRateLimit{Mode: api.NotificationChannelRateLimitModeDefault}, &state)
+	require.False(t, diags.HasError(), "unexpected errors: %v", diags)
+	require.True(t, state.IsNull(), "the default is the absence of rate_limit")
+}
+
+func TestRateLimitValidator(t *testing.T) {
+	value := func(mode string, perHour, burst types.Int64) types.Object {
+		return types.ObjectValueMust(rateLimitAttrTypes, map[string]attr.Value{
+			"mode": types.StringValue(mode), "per_hour": perHour, "burst": burst,
+		})
+	}
+	tests := []struct {
+		name  string
+		value types.Object
+		paths []path.Path
+	}{
+		{"a complete custom limit", value("custom", types.Int64Value(600), types.Int64Value(50)), nil},
+		{"off alone", value("off", types.Int64Null(), types.Int64Null()), nil},
+		{
+			"custom without burst",
+			value("custom", types.Int64Value(600), types.Int64Null()),
+			[]path.Path{path.Root("rate_limit").AtName("burst")},
+		},
+		{
+			"custom without either",
+			value("custom", types.Int64Null(), types.Int64Null()),
+			[]path.Path{path.Root("rate_limit").AtName("per_hour"), path.Root("rate_limit").AtName("burst")},
+		},
+		{
+			"off with per_hour",
+			value("off", types.Int64Value(600), types.Int64Null()),
+			[]path.Path{path.Root("rate_limit").AtName("per_hour")},
+		},
+		{
+			"an unknown per_hour waits for apply",
+			value("custom", types.Int64Unknown(), types.Int64Value(50)),
+			nil,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := new(validator.ObjectResponse)
+			rateLimitValidator{}.ValidateObject(context.Background(), validator.ObjectRequest{
+				Path: path.Root("rate_limit"), ConfigValue: tc.value,
+			}, resp)
+			var got []path.Path
+			for _, d := range resp.Diagnostics.Errors() {
+				if d, ok := d.(diag.DiagnosticWithPath); ok {
+					got = append(got, d.Path())
+				}
+			}
+			require.ElementsMatch(t, tc.paths, got)
 		})
 	}
 }

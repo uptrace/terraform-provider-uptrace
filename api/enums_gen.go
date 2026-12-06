@@ -945,6 +945,31 @@ func MonitorTypeValues() []MonitorType {
 	}
 }
 
+// Which rate limit a notification channel delivers under.
+type NotificationChannelRateLimitMode string
+
+const (
+	// The limit of the channel's type: 100 notifications an hour with a burst of 20, or 30 an
+	// hour with a burst of 10 for an email channel.
+	NotificationChannelRateLimitModeDefault NotificationChannelRateLimitMode = "default"
+
+	// The perHour and burst of the channel's rateLimit.
+	NotificationChannelRateLimitModeCustom NotificationChannelRateLimitMode = "custom"
+
+	// No limit. Every notification is sent.
+	NotificationChannelRateLimitModeOff NotificationChannelRateLimitMode = "off"
+)
+
+// NotificationChannelRateLimitModeValues returns every NotificationChannelRateLimitMode the
+// contract states, in the order it states them.
+func NotificationChannelRateLimitModeValues() []NotificationChannelRateLimitMode {
+	return []NotificationChannelRateLimitMode{
+		NotificationChannelRateLimitModeDefault,
+		NotificationChannelRateLimitModeCustom,
+		NotificationChannelRateLimitModeOff,
+	}
+}
+
 // Delivery status of a notification channel. draft is configured but not yet delivering,
 // delivering is live, paused is stopped by a person, and disabled is stopped by a delivery
 // failure the channel records in its error field.

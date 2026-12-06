@@ -38,6 +38,7 @@ type webhookChannelModel struct {
 	Status     types.String `tfsdk:"status"`
 	MatchAll   types.Bool   `tfsdk:"match_all"`
 	Condition  types.String `tfsdk:"condition"`
+	RateLimit  types.Object `tfsdk:"rate_limit"`
 	Priorities types.List   `tfsdk:"priorities"`
 	MonitorIDs types.Set    `tfsdk:"monitor_ids"`
 
@@ -145,7 +146,7 @@ func buildWebhookRequest(ctx context.Context, m *webhookChannelModel) (*channelR
 
 	body := &channelRequest{Type: "webhook"}
 	diags.Append(buildSharedRequest(ctx, sharedFields{
-		Name: &m.Name, MatchAll: &m.MatchAll, Condition: &m.Condition,
+		Name: &m.Name, MatchAll: &m.MatchAll, Condition: &m.Condition, RateLimit: &m.RateLimit,
 		Priorities: &m.Priorities, MonitorIDs: &m.MonitorIDs,
 	}, body)...)
 	if diags.HasError() {
@@ -177,7 +178,7 @@ func applyWebhookToModel(ctx context.Context, ch *channelResponse, dst *webhookC
 
 	diags.Append(applyShared(ctx, ch, sharedFields{
 		ID: &dst.ID, Name: &dst.Name, Status: &dst.Status,
-		MatchAll: &dst.MatchAll, Condition: &dst.Condition,
+		MatchAll: &dst.MatchAll, Condition: &dst.Condition, RateLimit: &dst.RateLimit,
 		Priorities: &dst.Priorities, MonitorIDs: &dst.MonitorIDs,
 	})...)
 	if diags.HasError() {

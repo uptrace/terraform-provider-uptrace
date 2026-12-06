@@ -36,13 +36,14 @@ type channelCRUD[M any] struct {
 // string, and the members of api.NotificationChannelRequest, which the body
 // is decoded into, hold those fields as pointers.
 type channelRequest struct {
-	Name       string              `json:"name"`
-	MatchAll   *bool               `json:"matchAll,omitzero"`
-	MonitorIDs *[]uint64           `json:"monitorIds,omitzero"`
-	Condition  *string             `json:"condition,omitzero"`
-	Priorities []api.AlertPriority `json:"priorities"`
-	Type       string              `json:"type"`
-	Params     any                 `json:"params"`
+	Name       string                            `json:"name"`
+	MatchAll   *bool                             `json:"matchAll,omitzero"`
+	MonitorIDs *[]uint64                         `json:"monitorIds,omitzero"`
+	Condition  *string                           `json:"condition,omitzero"`
+	RateLimit  *api.NotificationChannelRateLimit `json:"rateLimit,omitzero"`
+	Priorities []api.AlertPriority               `json:"priorities"`
+	Type       string                            `json:"type"`
+	Params     any                               `json:"params"`
 }
 
 // channelResponse is a channel as the server returns it: the shared fields,
