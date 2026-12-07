@@ -642,6 +642,12 @@ const (
 	// that server off.
 	ErrorCodeAssistantMCPDisabled ErrorCode = "assistant_mcp_disabled"
 
+	// The provider that the assistant conversation stays on is no longer in the assistant's
+	// chain of the project, or it can no longer take a turn. The conversation does not move to
+	// another provider. Start a new conversation, or ask a project admin to restore the
+	// provider.
+	ErrorCodeAssistantProviderGone ErrorCode = "assistant_provider_gone"
+
 	// The chain of a feature names the model provider, so it cannot be deleted. Remove it from
 	// the chain first.
 	ErrorCodeGenAIProviderInUse ErrorCode = "genai_provider_in_use"
@@ -757,6 +763,7 @@ func ErrorCodeValues() []ErrorCode {
 		ErrorCodeConversationTooLong,
 		ErrorCodeAssistantNotEnabled,
 		ErrorCodeAssistantMCPDisabled,
+		ErrorCodeAssistantProviderGone,
 		ErrorCodeGenAIProviderInUse,
 	}
 }
