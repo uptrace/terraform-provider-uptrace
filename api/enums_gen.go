@@ -89,8 +89,9 @@ const (
 	// The clause groups the result by one or more attributes.
 	ClauseTypeGrouping ClauseType = "grouping"
 
-	// The routing is not decided yet. A client sends this for a clause whose kind the parser
-	// determines; no parsed clause is answered with it.
+	// Deprecated: send where, having or search. The routing is not decided yet: the parser
+	// reads the clause as where, or as the clause its leading where, having or search keyword
+	// names. No parsed clause is answered with it, and no page sends it.
 	ClauseTypeFilter ClauseType = "filter"
 
 	// The clause narrows the rows before aggregation.
