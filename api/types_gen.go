@@ -1121,6 +1121,11 @@ type NotificationChannelResponse struct {
 	Channel NotificationChannel `json:"channel"`
 }
 
+// Acknowledgement carrying `ok`, for an operation with no resource to return.
+type OkResponse struct {
+	Ok bool `json:"ok"`
+}
+
 // Raises an Opsgenie alert.
 type OpsgenieChannel struct {
 	BaseNotificationChannel

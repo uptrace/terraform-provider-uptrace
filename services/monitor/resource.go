@@ -50,6 +50,10 @@ type kind struct {
 	// send it on the type's route.
 	create func(ctx context.Context, c *client.Client, projectID uint32, body []byte) (*api.MonitorSummaryResponse, error)
 	update func(ctx context.Context, c *client.Client, projectID uint32, monitorID uint64, body []byte) (*api.MonitorSummaryResponse, error)
+	// validate sends body on the type's validate route, which answers what a
+	// create (monitorID 0) or an update would store, or its refusal, and stores
+	// nothing. ModifyPlan asks it (validateOnServer).
+	validate func(ctx context.Context, c *client.Client, projectID uint32, monitorID uint64, body []byte) (*api.MonitorSummaryResponse, error)
 }
 
 func (k *kind) paramsAttrTypes() map[string]attr.Type {
@@ -371,15 +375,30 @@ func (r *monitorResource) validateRepeatInterval(ctx context.Context, req resour
 //
 // It first plans the window rule that a count without a rule means
 // (planWindowRule), so the comparison with the state reads that rule.
+//
+// Last, it asks the server whether it would save a monitor the plan creates or
+// changes (validateOnServer).
 func (r *monitorResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if req.Plan.Raw.IsNull() {
 		return
 	}
 	r.planWindowRule(ctx, req, resp)
 	r.planAbsentResolveAfter(ctx, req, resp)
-	if resp.Diagnostics.HasError() || req.State.Raw.IsNull() {
+	if resp.Diagnostics.HasError() {
 		return
 	}
+	if !req.State.Raw.IsNull() {
+		r.planStatus(ctx, req, resp)
+		if resp.Diagnostics.HasError() || resp.Plan.Raw.Equal(req.State.Raw) {
+			return
+		}
+	}
+	r.validateOnServer(ctx, req, resp)
+}
+
+// planStatus plans the stored status for an update that changes nothing else,
+// as ModifyPlan says.
+func (r *monitorResource) planStatus(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	var plan, state monitorModel
 	resp.Diagnostics.Append(resp.Plan.Get(ctx, &plan)...)
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
@@ -393,6 +412,56 @@ func (r *monitorResource) ModifyPlan(ctx context.Context, req resource.ModifyPla
 		plan.Status = types.StringUnknown()
 		resp.Diagnostics.Append(resp.Plan.Set(ctx, &plan)...)
 	}
+}
+
+// validateOnServer asks the kind's validate route about the monitor the plan
+// creates or changes (tfutil.CheckOnServer). ModifyPlan calls it only for a
+// create or a real change; tfutil.ShouldCheckOnServer says when it asks.
+//
+// It implements ADR-1543.
+func (r *monitorResource) validateOnServer(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if !tfutil.ShouldCheckOnServer(r.client, req, resp.Plan) {
+		return
+	}
+	var plan monitorModel
+	resp.Diagnostics.Append(resp.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	projectID, ok := parseProjectID(plan.ProjectID, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	// A create, a replacement included (tfutil.PlansCreate), asks the create's
+	// route with monitor ID 0, and no tags were managed before. An update sends
+	// what Update would send.
+	create := tfutil.PlansCreate(ctx, req, resp.Plan, &resp.Diagnostics, path.Root("project_id"))
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	var monitorID uint64
+	priorTags := types.SetNull(types.StringType)
+	if !create {
+		var state monitorModel
+		resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		if monitorID, ok = parseMonitorID(state.ID, &resp.Diagnostics); !ok {
+			return
+		}
+		priorTags = state.Tags
+	}
+	body, diags := r.requestBody(ctx, &plan, priorTags)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	tfutil.CheckOnServer(ctx, &resp.Diagnostics, r.kind.name+" monitor", func(ctx context.Context) error {
+		_, err := r.kind.validate(ctx, r.client, projectID, monitorID, body)
+		return err
+	})
 }
 
 // planWindowRule plans window_rule = at_least for a configuration that sets a

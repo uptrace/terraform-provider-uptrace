@@ -509,3 +509,51 @@ resource "uptrace_threshold_monitor" "test" {
 		},
 	})
 }
+
+// TestAccThresholdMonitor_refusedAtPlan pins the plan-time check against the
+// server's validate routes: a monitor the server would refuse fails the plan,
+// for an update of a stored monitor and for a create, and no apply starts.
+//
+// 15m is a resolution the server refuses on a save, which the provider does not
+// check itself: from 10m up, a resolution must be a whole multiple of 10m.
+func TestAccThresholdMonitor_refusedAtPlan(t *testing.T) {
+	const addr = "uptrace_threshold_monitor.test"
+	base := testAccProjectConfig("acc-refused-at-plan-org", "acc-refused-at-plan-project")
+	monitor := func(name, resolution string) string {
+		return fmt.Sprintf(`
+resource "uptrace_threshold_monitor" %q {
+  project_id = uptrace_project.test.id
+  name       = "acc refused at plan: %s"
+
+  params = {
+    metrics    = [{ name = "go_goroutine_count", alias = "$goroutines" }]
+    query      = "sum($goroutines) as goroutines | group by service_name"
+    max_value  = 10000
+    resolution = %q
+  }
+}
+`, name, name, resolution)
+	}
+	refused := regexp.MustCompile(`(?s)refuses this threshold monitor.*whole multiple of 10m0s`)
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testutil.PreCheck(t) },
+		ProtoV6ProviderFactories: testutil.ProtoV6ProviderFactories,
+		CheckDestroy:             testAccCheckMonitorDestroy(t, "uptrace_threshold_monitor"),
+		Steps: []resource.TestStep{
+			{
+				Config: base + monitor("test", "10m"),
+				Check:  resource.TestCheckResourceAttr(addr, "params.resolution", "10m"),
+			},
+			// An update the server would refuse fails the plan.
+			{Config: base + monitor("test", "15m"), PlanOnly: true, ExpectError: refused},
+			// So does a create, once the project it names is known.
+			{
+				Config:      base + monitor("test", "10m") + monitor("other", "15m"),
+				PlanOnly:    true,
+				ExpectError: refused,
+			},
+			{Config: base + monitor("test", "10m"), PlanOnly: true},
+		},
+	})
+}

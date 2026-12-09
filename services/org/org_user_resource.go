@@ -139,7 +139,35 @@ func (r *OrgUserResource) ModifyPlan(
 		resp.Diagnostics.AddError(orgUserCreateRefused,
 			"Changing org_id or user_id replaces the membership, and a replacement creates one. "+
 				orgUserCreateRemoved)
+		return
 	}
+	r.validateRole(ctx, req, resp, &plan, &state)
+}
+
+// validateRole asks the server whether it would set the role the plan
+// changes, with the body Update would send (tfutil.CheckOnServer). The server
+// runs the change and rolls it back, so the check meets the last-owner and
+// break-glass rules under the change's own locks. It implements ADR-1543.
+func (r *OrgUserResource) validateRole(
+	ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse, plan, state *orgUserModel,
+) {
+	if !tfutil.ShouldCheckOnServer(r.client, req, req.Plan) || plan.Role.Equal(state.Role) {
+		return
+	}
+	orgID, err := strconv.ParseUint(plan.OrgID.ValueString(), 10, 64)
+	if err != nil {
+		return
+	}
+	orgUserID, err := strconv.ParseUint(state.ID.ValueString(), 10, 64)
+	if err != nil {
+		return
+	}
+	tfutil.CheckOnServer(ctx, &resp.Diagnostics, "org user role", func(ctx context.Context) error {
+		_, err := r.client.API.ValidateOrgUserRoleUpdate(ctx,
+			api.ValidateOrgUserRoleUpdateRequest{OrgID: orgID, OrgUserID: orgUserID},
+			api.OrgUserRoleUpdateRequest{Role: api.UserRole(plan.Role.ValueString())})
+		return err
+	})
 }
 
 // Create refuses, as ModifyPlan does at plan time: the server operation is

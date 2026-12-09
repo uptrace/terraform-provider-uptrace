@@ -20,6 +20,7 @@ var (
 	_ resource.Resource                = &PagerdutyChannelResource{}
 	_ resource.ResourceWithConfigure   = &PagerdutyChannelResource{}
 	_ resource.ResourceWithImportState = &PagerdutyChannelResource{}
+	_ resource.ResourceWithModifyPlan  = &PagerdutyChannelResource{}
 )
 
 var pagerdutySeverities = []string{"critical", "error", "warning", "info"}
@@ -82,6 +83,12 @@ func (r *PagerdutyChannelResource) Schema(_ context.Context, _ resource.SchemaRe
 
 func (r *PagerdutyChannelResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.client = tfutil.FromProviderData[client.Client](req.ProviderData, &resp.Diagnostics)
+}
+
+// ModifyPlan asks the server whether it would save the channel the plan
+// creates or changes (channelModifyPlan).
+func (r *PagerdutyChannelResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	channelModifyPlan(ctx, r.client, req, resp, pagerdutyCRUD)
 }
 
 func (r *PagerdutyChannelResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {

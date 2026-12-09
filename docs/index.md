@@ -25,3 +25,4 @@ provider "uptrace" {
 
 - `endpoint` (String) Uptrace API endpoint. Can also be set with the UPTRACE_ENDPOINT environment variable.
 - `token` (String, Sensitive) Uptrace API token. Can also be set with the UPTRACE_TOKEN environment variable.
+- `validate_on_plan` (Boolean) Whether a plan asks the server to validate each resource it creates or changes, so that a resource the server would refuse fails the plan rather than the apply. An unchanged resource is not sent. Defaults to true. A server without the validate routes answers that it does not serve them, and the plan goes on as before. Set it to false to plan while the server's validation itself is broken.

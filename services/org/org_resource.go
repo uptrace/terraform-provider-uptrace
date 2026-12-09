@@ -24,6 +24,7 @@ var (
 	_ resource.Resource                = &OrgResource{}
 	_ resource.ResourceWithConfigure   = &OrgResource{}
 	_ resource.ResourceWithImportState = &OrgResource{}
+	_ resource.ResourceWithModifyPlan  = &OrgResource{}
 )
 
 // OrgResource manages an Uptrace organization.
@@ -77,6 +78,54 @@ func (r *OrgResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *
 
 func (r *OrgResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.client = tfutil.FromProviderData[client.Client](req.ProviderData, &resp.Diagnostics)
+}
+
+// ModifyPlan asks the server whether it would save the org the plan creates
+// or changes (tfutil.CheckOnServer): the create's rules, or the update's and,
+// when the budget changes, the budget's. A new org's budget is not asked
+// about: the budget route needs the org, which the apply creates first. It
+// implements ADR-1543.
+func (r *OrgResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if !tfutil.ShouldCheckOnServer(r.client, req, resp.Plan) {
+		return
+	}
+	var plan orgModel
+	resp.Diagnostics.Append(resp.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	if req.State.Raw.IsNull() {
+		tfutil.CheckOnServer(ctx, &resp.Diagnostics, "org", func(ctx context.Context) error {
+			_, err := r.client.API.ValidateOrgCreate(ctx, api.OrgCreateRequest{Name: plan.Name.ValueString()})
+			return err
+		})
+		return
+	}
+
+	var state orgModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	orgID, err := strconv.ParseUint(state.ID.ValueString(), 10, 64)
+	if err != nil {
+		resp.Diagnostics.AddError("invalid org ID", err.Error())
+		return
+	}
+	tfutil.CheckOnServer(ctx, &resp.Diagnostics, "org", func(ctx context.Context) error {
+		_, err := r.client.API.ValidateOrgUpdate(ctx, api.ValidateOrgUpdateRequest{OrgID: orgID},
+			api.OrgUpdateRequest{Name: plan.Name.ValueString()})
+		return err
+	})
+	if resp.Diagnostics.HasError() || plan.Budget.IsNull() || plan.Budget.IsUnknown() || plan.Budget.Equal(state.Budget) {
+		return
+	}
+	tfutil.CheckOnServer(ctx, &resp.Diagnostics, "org budget", func(ctx context.Context) error {
+		_, err := r.client.API.ValidateOrgBudgetUpdate(ctx, api.ValidateOrgBudgetUpdateRequest{OrgID: orgID},
+			api.OrgUpdateBudgetRequest{Budget: plan.Budget.ValueFloat64()})
+		return err
+	})
 }
 
 func (r *OrgResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {

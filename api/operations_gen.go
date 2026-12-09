@@ -601,3 +601,367 @@ type UpdateThresholdMonitorRequest struct {
 
 // UpdateThresholdMonitorResponse is what UpdateThresholdMonitor answers with.
 type UpdateThresholdMonitorResponse = MonitorSummaryResponse
+
+// ValidateAnomalyMonitorCreateBody is the body ValidateAnomalyMonitorCreate takes.
+type ValidateAnomalyMonitorCreateBody = AnomalyMonitorRequest
+
+// ValidateAnomalyMonitorCreateRequest holds the parameters ValidateAnomalyMonitorCreate
+// takes.
+type ValidateAnomalyMonitorCreateRequest struct {
+	// Uptrace project ID.
+	ProjectID uint32 `path:"project_id"`
+}
+
+// ValidateAnomalyMonitorCreateResponse is what ValidateAnomalyMonitorCreate answers with.
+type ValidateAnomalyMonitorCreateResponse = MonitorSummaryResponse
+
+// ValidateAnomalyMonitorUpdateBody is the body ValidateAnomalyMonitorUpdate takes.
+type ValidateAnomalyMonitorUpdateBody = AnomalyMonitorRequest
+
+// ValidateAnomalyMonitorUpdateRequest holds the parameters ValidateAnomalyMonitorUpdate
+// takes.
+type ValidateAnomalyMonitorUpdateRequest struct {
+	// Uptrace project ID.
+	ProjectID uint32 `path:"project_id"`
+
+	// Monitor ID.
+	MonitorID uint64 `path:"monitor_id"`
+}
+
+// ValidateAnomalyMonitorUpdateResponse is what ValidateAnomalyMonitorUpdate answers with.
+type ValidateAnomalyMonitorUpdateResponse = MonitorSummaryResponse
+
+// ValidateErrorMonitorCreateBody is the body ValidateErrorMonitorCreate takes.
+type ValidateErrorMonitorCreateBody = ErrorMonitorRequest
+
+// ValidateErrorMonitorCreateRequest holds the parameters ValidateErrorMonitorCreate takes.
+type ValidateErrorMonitorCreateRequest struct {
+	// Uptrace project ID.
+	ProjectID uint32 `path:"project_id"`
+}
+
+// ValidateErrorMonitorCreateResponse is what ValidateErrorMonitorCreate answers with.
+type ValidateErrorMonitorCreateResponse = MonitorSummaryResponse
+
+// ValidateErrorMonitorUpdateBody is the body ValidateErrorMonitorUpdate takes.
+type ValidateErrorMonitorUpdateBody = ErrorMonitorRequest
+
+// ValidateErrorMonitorUpdateRequest holds the parameters ValidateErrorMonitorUpdate takes.
+type ValidateErrorMonitorUpdateRequest struct {
+	// Uptrace project ID.
+	ProjectID uint32 `path:"project_id"`
+
+	// Monitor ID.
+	MonitorID uint64 `path:"monitor_id"`
+}
+
+// ValidateErrorMonitorUpdateResponse is what ValidateErrorMonitorUpdate answers with.
+type ValidateErrorMonitorUpdateResponse = MonitorSummaryResponse
+
+// ValidateForecastMonitorCreateBody is the body ValidateForecastMonitorCreate takes.
+type ValidateForecastMonitorCreateBody = ForecastMonitorRequest
+
+// ValidateForecastMonitorCreateRequest holds the parameters ValidateForecastMonitorCreate
+// takes.
+type ValidateForecastMonitorCreateRequest struct {
+	// Uptrace project ID.
+	ProjectID uint32 `path:"project_id"`
+}
+
+// ValidateForecastMonitorCreateResponse is what ValidateForecastMonitorCreate answers with.
+type ValidateForecastMonitorCreateResponse = MonitorSummaryResponse
+
+// ValidateForecastMonitorUpdateBody is the body ValidateForecastMonitorUpdate takes.
+type ValidateForecastMonitorUpdateBody = ForecastMonitorRequest
+
+// ValidateForecastMonitorUpdateRequest holds the parameters ValidateForecastMonitorUpdate
+// takes.
+type ValidateForecastMonitorUpdateRequest struct {
+	// Uptrace project ID.
+	ProjectID uint32 `path:"project_id"`
+
+	// Monitor ID.
+	MonitorID uint64 `path:"monitor_id"`
+}
+
+// ValidateForecastMonitorUpdateResponse is what ValidateForecastMonitorUpdate answers with.
+type ValidateForecastMonitorUpdateResponse = MonitorSummaryResponse
+
+// ValidateNotificationChannelCreateBody is the body ValidateNotificationChannelCreate
+// takes.
+type ValidateNotificationChannelCreateBody = NotificationChannelRequest
+
+// ValidateNotificationChannelCreateRequest holds the parameters
+// ValidateNotificationChannelCreate takes.
+type ValidateNotificationChannelCreateRequest struct {
+	// Uptrace project ID.
+	ProjectID uint32 `path:"project_id"`
+}
+
+// ValidateNotificationChannelCreateResponse is what ValidateNotificationChannelCreate
+// answers with.
+type ValidateNotificationChannelCreateResponse = NotificationChannelResponse
+
+// ValidateNotificationChannelUpdateBody is the body ValidateNotificationChannelUpdate
+// takes.
+type ValidateNotificationChannelUpdateBody = NotificationChannelRequest
+
+// ValidateNotificationChannelUpdateRequest holds the parameters
+// ValidateNotificationChannelUpdate takes.
+type ValidateNotificationChannelUpdateRequest struct {
+	// Uptrace project ID.
+	ProjectID uint32 `path:"project_id"`
+
+	// Notification channel ID.
+	ChannelID uint64 `path:"channel_id"`
+}
+
+// ValidateNotificationChannelUpdateResponse is what ValidateNotificationChannelUpdate
+// answers with.
+type ValidateNotificationChannelUpdateResponse = NotificationChannelResponse
+
+// ValidateOrgBudgetUpdateBody is the body ValidateOrgBudgetUpdate takes.
+type ValidateOrgBudgetUpdateBody = OrgUpdateBudgetRequest
+
+// ValidateOrgBudgetUpdateRequest holds the parameters ValidateOrgBudgetUpdate takes.
+type ValidateOrgBudgetUpdateRequest struct {
+	// Organization ID.
+	OrgID uint64 `path:"org_id"`
+}
+
+// ValidateOrgBudgetUpdateResponse is what ValidateOrgBudgetUpdate answers with.
+type ValidateOrgBudgetUpdateResponse = OkResponse
+
+// ValidateOrgCreateBody is the body ValidateOrgCreate takes.
+type ValidateOrgCreateBody = OrgCreateRequest
+
+// ValidateOrgCreateResponse is what ValidateOrgCreate answers with.
+type ValidateOrgCreateResponse = OkResponse
+
+// ValidateOrgMemberSetBody is the body ValidateOrgMemberSet takes.
+type ValidateOrgMemberSetBody = OrgMemberSetRequest
+
+// ValidateOrgMemberSetRequest holds the parameters ValidateOrgMemberSet takes.
+type ValidateOrgMemberSetRequest struct {
+	// Organization ID.
+	OrgID uint64 `path:"org_id"`
+}
+
+// ValidateOrgMemberSetResponse is what ValidateOrgMemberSet answers with.
+type ValidateOrgMemberSetResponse = OkResponse
+
+// ValidateOrgUpdateBody is the body ValidateOrgUpdate takes.
+type ValidateOrgUpdateBody = OrgUpdateRequest
+
+// ValidateOrgUpdateRequest holds the parameters ValidateOrgUpdate takes.
+type ValidateOrgUpdateRequest struct {
+	// Organization ID.
+	OrgID uint64 `path:"org_id"`
+}
+
+// ValidateOrgUpdateResponse is what ValidateOrgUpdate answers with.
+type ValidateOrgUpdateResponse = OkResponse
+
+// ValidateOrgUserRoleUpdateBody is the body ValidateOrgUserRoleUpdate takes.
+type ValidateOrgUserRoleUpdateBody = OrgUserRoleUpdateRequest
+
+// ValidateOrgUserRoleUpdateRequest holds the parameters ValidateOrgUserRoleUpdate takes.
+type ValidateOrgUserRoleUpdateRequest struct {
+	// Organization ID.
+	OrgID uint64 `path:"org_id"`
+
+	// Organization user ID.
+	OrgUserID uint64 `path:"org_user_id"`
+}
+
+// ValidateOrgUserRoleUpdateResponse is what ValidateOrgUserRoleUpdate answers with.
+type ValidateOrgUserRoleUpdateResponse = OkResponse
+
+// ValidateOutlierMonitorCreateBody is the body ValidateOutlierMonitorCreate takes.
+type ValidateOutlierMonitorCreateBody = OutlierMonitorRequest
+
+// ValidateOutlierMonitorCreateRequest holds the parameters ValidateOutlierMonitorCreate
+// takes.
+type ValidateOutlierMonitorCreateRequest struct {
+	// Uptrace project ID.
+	ProjectID uint32 `path:"project_id"`
+}
+
+// ValidateOutlierMonitorCreateResponse is what ValidateOutlierMonitorCreate answers with.
+type ValidateOutlierMonitorCreateResponse = MonitorSummaryResponse
+
+// ValidateOutlierMonitorUpdateBody is the body ValidateOutlierMonitorUpdate takes.
+type ValidateOutlierMonitorUpdateBody = OutlierMonitorRequest
+
+// ValidateOutlierMonitorUpdateRequest holds the parameters ValidateOutlierMonitorUpdate
+// takes.
+type ValidateOutlierMonitorUpdateRequest struct {
+	// Uptrace project ID.
+	ProjectID uint32 `path:"project_id"`
+
+	// Monitor ID.
+	MonitorID uint64 `path:"monitor_id"`
+}
+
+// ValidateOutlierMonitorUpdateResponse is what ValidateOutlierMonitorUpdate answers with.
+type ValidateOutlierMonitorUpdateResponse = MonitorSummaryResponse
+
+// ValidateProjectCreateBody is the body ValidateProjectCreate takes.
+type ValidateProjectCreateBody = ProjectCreateRequest
+
+// ValidateProjectCreateRequest holds the parameters ValidateProjectCreate takes.
+type ValidateProjectCreateRequest struct {
+	// Organization ID.
+	OrgID uint64 `path:"org_id"`
+}
+
+// ValidateProjectCreateResponse is what ValidateProjectCreate answers with.
+type ValidateProjectCreateResponse = OkResponse
+
+// ValidateProjectNewPatchBody is the body ValidateProjectNewPatch takes.
+type ValidateProjectNewPatchBody = ProjectViewSettingsRequest
+
+// ValidateProjectNewPatchRequest holds the parameters ValidateProjectNewPatch takes.
+type ValidateProjectNewPatchRequest struct {
+	// Organization ID.
+	OrgID uint64 `path:"org_id"`
+}
+
+// ValidateProjectNewPatchResponse is what ValidateProjectNewPatch answers with.
+type ValidateProjectNewPatchResponse = OkResponse
+
+// ValidateProjectPatchBody is the body ValidateProjectPatch takes.
+type ValidateProjectPatchBody = ProjectViewSettingsRequest
+
+// ValidateProjectPatchRequest holds the parameters ValidateProjectPatch takes.
+type ValidateProjectPatchRequest struct {
+	// Uptrace project ID.
+	ProjectID uint32 `path:"project_id"`
+}
+
+// ValidateProjectPatchResponse is what ValidateProjectPatch answers with.
+type ValidateProjectPatchResponse = OkResponse
+
+// ValidateProjectTokenCreateBody is the body ValidateProjectTokenCreate takes.
+type ValidateProjectTokenCreateBody = ProjectTokenCreateRequest
+
+// ValidateProjectTokenCreateRequest holds the parameters ValidateProjectTokenCreate takes.
+type ValidateProjectTokenCreateRequest struct {
+	// Uptrace project ID.
+	ProjectID uint32 `path:"project_id"`
+}
+
+// ValidateProjectTokenCreateResponse is what ValidateProjectTokenCreate answers with.
+type ValidateProjectTokenCreateResponse = OkResponse
+
+// ValidateProjectTokenUpdateBody is the body ValidateProjectTokenUpdate takes.
+type ValidateProjectTokenUpdateBody = ProjectTokenUpdateRequest
+
+// ValidateProjectTokenUpdateRequest holds the parameters ValidateProjectTokenUpdate takes.
+type ValidateProjectTokenUpdateRequest struct {
+	// Uptrace project ID.
+	ProjectID uint32 `path:"project_id"`
+
+	// Token ID.
+	TokenID uint64 `path:"token_id"`
+}
+
+// ValidateProjectTokenUpdateResponse is what ValidateProjectTokenUpdate answers with.
+type ValidateProjectTokenUpdateResponse = OkResponse
+
+// ValidateProjectUpdateBody is the body ValidateProjectUpdate takes.
+type ValidateProjectUpdateBody = ProjectUpdateRequest
+
+// ValidateProjectUpdateRequest holds the parameters ValidateProjectUpdate takes.
+type ValidateProjectUpdateRequest struct {
+	// Uptrace project ID.
+	ProjectID uint32 `path:"project_id"`
+}
+
+// ValidateProjectUpdateResponse is what ValidateProjectUpdate answers with.
+type ValidateProjectUpdateResponse = OkResponse
+
+// ValidateSLOMonitorCreateBody is the body ValidateSLOMonitorCreate takes.
+type ValidateSLOMonitorCreateBody = SLOMonitorRequest
+
+// ValidateSLOMonitorCreateRequest holds the parameters ValidateSLOMonitorCreate takes.
+type ValidateSLOMonitorCreateRequest struct {
+	// Uptrace project ID.
+	ProjectID uint32 `path:"project_id"`
+}
+
+// ValidateSLOMonitorCreateResponse is what ValidateSLOMonitorCreate answers with.
+type ValidateSLOMonitorCreateResponse = MonitorSummaryResponse
+
+// ValidateSLOMonitorUpdateBody is the body ValidateSLOMonitorUpdate takes.
+type ValidateSLOMonitorUpdateBody = SLOMonitorRequest
+
+// ValidateSLOMonitorUpdateRequest holds the parameters ValidateSLOMonitorUpdate takes.
+type ValidateSLOMonitorUpdateRequest struct {
+	// Uptrace project ID.
+	ProjectID uint32 `path:"project_id"`
+
+	// Monitor ID.
+	MonitorID uint64 `path:"monitor_id"`
+}
+
+// ValidateSLOMonitorUpdateResponse is what ValidateSLOMonitorUpdate answers with.
+type ValidateSLOMonitorUpdateResponse = MonitorSummaryResponse
+
+// ValidateTeamCreateBody is the body ValidateTeamCreate takes.
+type ValidateTeamCreateBody = TeamCreateRequest
+
+// ValidateTeamCreateRequest holds the parameters ValidateTeamCreate takes.
+type ValidateTeamCreateRequest struct {
+	// Organization ID.
+	OrgID uint64 `path:"org_id"`
+}
+
+// ValidateTeamCreateResponse is what ValidateTeamCreate answers with.
+type ValidateTeamCreateResponse = OkResponse
+
+// ValidateTeamUpdateBody is the body ValidateTeamUpdate takes.
+type ValidateTeamUpdateBody = TeamUpdateRequest
+
+// ValidateTeamUpdateRequest holds the parameters ValidateTeamUpdate takes.
+type ValidateTeamUpdateRequest struct {
+	// Organization ID.
+	OrgID uint64 `path:"org_id"`
+
+	// Team ID.
+	TeamID uint64 `path:"team_id"`
+}
+
+// ValidateTeamUpdateResponse is what ValidateTeamUpdate answers with.
+type ValidateTeamUpdateResponse = OkResponse
+
+// ValidateThresholdMonitorCreateBody is the body ValidateThresholdMonitorCreate takes.
+type ValidateThresholdMonitorCreateBody = ThresholdMonitorRequest
+
+// ValidateThresholdMonitorCreateRequest holds the parameters ValidateThresholdMonitorCreate
+// takes.
+type ValidateThresholdMonitorCreateRequest struct {
+	// Uptrace project ID.
+	ProjectID uint32 `path:"project_id"`
+}
+
+// ValidateThresholdMonitorCreateResponse is what ValidateThresholdMonitorCreate answers
+// with.
+type ValidateThresholdMonitorCreateResponse = MonitorSummaryResponse
+
+// ValidateThresholdMonitorUpdateBody is the body ValidateThresholdMonitorUpdate takes.
+type ValidateThresholdMonitorUpdateBody = ThresholdMonitorRequest
+
+// ValidateThresholdMonitorUpdateRequest holds the parameters ValidateThresholdMonitorUpdate
+// takes.
+type ValidateThresholdMonitorUpdateRequest struct {
+	// Uptrace project ID.
+	ProjectID uint32 `path:"project_id"`
+
+	// Monitor ID.
+	MonitorID uint64 `path:"monitor_id"`
+}
+
+// ValidateThresholdMonitorUpdateResponse is what ValidateThresholdMonitorUpdate answers
+// with.
+type ValidateThresholdMonitorUpdateResponse = MonitorSummaryResponse

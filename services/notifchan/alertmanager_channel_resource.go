@@ -21,6 +21,7 @@ var (
 	_ resource.Resource                   = &AlertmanagerChannelResource{}
 	_ resource.ResourceWithConfigure      = &AlertmanagerChannelResource{}
 	_ resource.ResourceWithImportState    = &AlertmanagerChannelResource{}
+	_ resource.ResourceWithModifyPlan     = &AlertmanagerChannelResource{}
 	_ resource.ResourceWithValidateConfig = &AlertmanagerChannelResource{}
 )
 
@@ -140,6 +141,12 @@ func runAlertmanagerAuthValidators(cfg *alertmanagerChannelModel, diags *diag.Di
 		forbidField(cfg.Password, path.Root("password"), `auth_method is "none"`, diags)
 		forbidField(cfg.Token, path.Root("token"), `auth_method is "none"`, diags)
 	}
+}
+
+// ModifyPlan asks the server whether it would save the channel the plan
+// creates or changes (channelModifyPlan).
+func (r *AlertmanagerChannelResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	channelModifyPlan(ctx, r.client, req, resp, alertmanagerCRUD)
 }
 
 func (r *AlertmanagerChannelResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {

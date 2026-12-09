@@ -20,8 +20,9 @@ type UptraceProvider struct {
 }
 
 type uptraceProviderModel struct {
-	Endpoint types.String `tfsdk:"endpoint"`
-	Token    types.String `tfsdk:"token"`
+	Endpoint       types.String `tfsdk:"endpoint"`
+	Token          types.String `tfsdk:"token"`
+	ValidateOnPlan types.Bool   `tfsdk:"validate_on_plan"`
 }
 
 // New returns a provider factory for use with providerserver.Serve.
@@ -52,6 +53,14 @@ func (p *UptraceProvider) Schema(_ context.Context, _ tfprovider.SchemaRequest, 
 				Optional:    true,
 				Sensitive:   true,
 				Description: "Uptrace API token. Can also be set with the UPTRACE_TOKEN environment variable.",
+			},
+			"validate_on_plan": schema.BoolAttribute{
+				Optional: true,
+				Description: "Whether a plan asks the server to validate each resource it creates or changes, " +
+					"so that a resource the server would refuse fails the plan rather than the apply. " +
+					"An unchanged resource is not sent. Defaults to true. A server without the validate " +
+					"routes answers that it does not serve them, and the plan goes on as before. " +
+					"Set it to false to plan while the server's validation itself is broken.",
 			},
 		},
 	}
@@ -87,6 +96,8 @@ func (p *UptraceProvider) Configure(ctx context.Context, req tfprovider.Configur
 		resp.Diagnostics.AddError("Failed to create API client", err.Error())
 		return
 	}
+
+	c.ValidateOnPlan = conf.ValidateOnPlan.IsNull() || conf.ValidateOnPlan.IsUnknown() || conf.ValidateOnPlan.ValueBool()
 
 	resp.DataSourceData = c
 	resp.ResourceData = c

@@ -7,6 +7,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
@@ -26,6 +27,7 @@ var (
 	_ resource.Resource                = &ProjectResource{}
 	_ resource.ResourceWithConfigure   = &ProjectResource{}
 	_ resource.ResourceWithImportState = &ProjectResource{}
+	_ resource.ResourceWithModifyPlan  = &ProjectResource{}
 )
 
 // ProjectResource manages an Uptrace project scoped under an organization.
@@ -141,6 +143,80 @@ func (r *ProjectResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 
 func (r *ProjectResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.client = tfutil.FromProviderData[client.Client](req.ProviderData, &resp.Diagnostics)
+}
+
+// ModifyPlan asks the server whether it would save the project the plan
+// creates or changes, with the body the apply's create or update would send
+// (tfutil.CheckOnServer), and then whether it would take the time ranges the
+// apply patches after it. A new project has no ID yet, so its patch is asked
+// of the org. It implements ADR-1543.
+func (r *ProjectResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if !tfutil.ShouldCheckOnServer(r.client, req, resp.Plan) {
+		return
+	}
+	var plan projectModel
+	resp.Diagnostics.Append(resp.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	fields, err := projectRequestFields(&plan)
+	if err != nil {
+		// The apply reports the configuration it cannot send.
+		return
+	}
+	patch, err := viewSettingsRequest(&plan)
+	if err != nil {
+		return
+	}
+
+	create := tfutil.PlansCreate(ctx, req, resp.Plan, &resp.Diagnostics, path.Root("org_id"))
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if create {
+		orgID, err := strconv.ParseUint(plan.OrgID.ValueString(), 10, 64)
+		if err != nil {
+			resp.Diagnostics.AddError("invalid org_id", err.Error())
+			return
+		}
+		tfutil.CheckOnServer(ctx, &resp.Diagnostics, "project", func(ctx context.Context) error {
+			_, err := r.client.API.ValidateProjectCreate(ctx, api.ValidateProjectCreateRequest{OrgID: orgID}, fields)
+			return err
+		})
+		if patch == nil || resp.Diagnostics.HasError() {
+			return
+		}
+		tfutil.CheckOnServer(ctx, &resp.Diagnostics, "project", func(ctx context.Context) error {
+			_, err := r.client.API.ValidateProjectNewPatch(ctx, api.ValidateProjectNewPatchRequest{OrgID: orgID}, *patch)
+			return err
+		})
+		return
+	}
+
+	var state projectModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	projectID, err := strconv.ParseUint(state.ID.ValueString(), 10, 32)
+	if err != nil {
+		resp.Diagnostics.AddError("invalid project ID", err.Error())
+		return
+	}
+	tfutil.CheckOnServer(ctx, &resp.Diagnostics, "project", func(ctx context.Context) error {
+		_, err := r.client.API.ValidateProjectUpdate(ctx,
+			api.ValidateProjectUpdateRequest{ProjectID: uint32(projectID)},
+			api.ProjectUpdateRequest{ProjectCreateRequest: fields})
+		return err
+	})
+	if patch == nil || resp.Diagnostics.HasError() {
+		return
+	}
+	tfutil.CheckOnServer(ctx, &resp.Diagnostics, "project", func(ctx context.Context) error {
+		_, err := r.client.API.ValidateProjectPatch(ctx,
+			api.ValidateProjectPatchRequest{ProjectID: uint32(projectID)}, *patch)
+		return err
+	})
 }
 
 func (r *ProjectResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {

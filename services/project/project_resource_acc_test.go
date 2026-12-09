@@ -3,6 +3,7 @@ package project_test
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strconv"
 	"testing"
 
@@ -193,4 +194,48 @@ func deleteProjectOutOfBand(t *testing.T, projectID string) {
 	if err != nil && !client.IsNotFound(err) {
 		t.Fatalf("delete project %d out-of-band: %v", id, err)
 	}
+}
+
+// TestAccProject_refusedAtPlan pins the plan-time check against the server's
+// validate routes: the server refuses a span retention below its minimum, which
+// the provider's duration check lets through, and the plan of the update fails
+// before any apply.
+func TestAccProject_refusedAtPlan(t *testing.T) {
+	const orgName = "acc-project-refused-org"
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testutil.PreCheck(t) },
+		ProtoV6ProviderFactories: testutil.ProtoV6ProviderFactories,
+		CheckDestroy:             testAccCheckProjectDestroy(t),
+		Steps: []resource.TestStep{
+			{Config: testAccProjectConfig(orgName, "acc-project-refused")},
+			{
+				Config:      testAccProjectConfigWithRetention(orgName, "acc-project-refused", "1s", "6h"),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`refuses this project`),
+			},
+			{Config: testAccProjectConfig(orgName, "acc-project-refused"), PlanOnly: true},
+		},
+	})
+}
+
+// TestAccProject_timeRangeRefusedAtPlan pins the plan-time check of the time
+// ranges, which the apply writes with a patch after the update: the server
+// refuses a span time range under a minute, which the provider's duration
+// check lets through, and the plan fails before any apply.
+func TestAccProject_timeRangeRefusedAtPlan(t *testing.T) {
+	const orgName = "acc-project-time-range-org"
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testutil.PreCheck(t) },
+		ProtoV6ProviderFactories: testutil.ProtoV6ProviderFactories,
+		CheckDestroy:             testAccCheckProjectDestroy(t),
+		Steps: []resource.TestStep{
+			{Config: testAccProjectConfig(orgName, "acc-project-time-range")},
+			{
+				Config:      testAccProjectConfigWithRetention(orgName, "acc-project-time-range", "672h", "1s"),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`refuses this project`),
+			},
+			{Config: testAccProjectConfig(orgName, "acc-project-time-range"), PlanOnly: true},
+		},
+	})
 }

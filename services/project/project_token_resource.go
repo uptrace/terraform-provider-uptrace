@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -20,6 +21,7 @@ var (
 	_ resource.Resource                = &ProjectTokenResource{}
 	_ resource.ResourceWithConfigure   = &ProjectTokenResource{}
 	_ resource.ResourceWithImportState = &ProjectTokenResource{}
+	_ resource.ResourceWithModifyPlan  = &ProjectTokenResource{}
 )
 
 type ProjectTokenResource struct {
@@ -85,6 +87,57 @@ func (r *ProjectTokenResource) Schema(_ context.Context, _ resource.SchemaReques
 
 func (r *ProjectTokenResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.client = tfutil.FromProviderData[client.Client](req.ProviderData, &resp.Diagnostics)
+}
+
+// ModifyPlan asks the server whether it would save the token the plan creates
+// or renames (tfutil.CheckOnServer): a create meets the name rule and the
+// project's token limit. It implements ADR-1543.
+func (r *ProjectTokenResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if !tfutil.ShouldCheckOnServer(r.client, req, resp.Plan) {
+		return
+	}
+	var plan projectTokenModel
+	resp.Diagnostics.Append(resp.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	projectID, err := strconv.ParseUint(plan.ProjectID.ValueString(), 10, 32)
+	if err != nil {
+		resp.Diagnostics.AddError("invalid project_id", err.Error())
+		return
+	}
+	name := plan.Name.ValueString()
+
+	create := tfutil.PlansCreate(ctx, req, resp.Plan, &resp.Diagnostics, path.Root("project_id"))
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if create {
+		tfutil.CheckOnServer(ctx, &resp.Diagnostics, "project token", func(ctx context.Context) error {
+			_, err := r.client.API.ValidateProjectTokenCreate(ctx,
+				api.ValidateProjectTokenCreateRequest{ProjectID: uint32(projectID)},
+				api.ProjectTokenCreateRequest{Name: name})
+			return err
+		})
+		return
+	}
+
+	var state projectTokenModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	tokenID, err := strconv.ParseUint(state.ID.ValueString(), 10, 64)
+	if err != nil {
+		resp.Diagnostics.AddError("invalid token ID", err.Error())
+		return
+	}
+	tfutil.CheckOnServer(ctx, &resp.Diagnostics, "project token", func(ctx context.Context) error {
+		_, err := r.client.API.ValidateProjectTokenUpdate(ctx,
+			api.ValidateProjectTokenUpdateRequest{ProjectID: uint32(projectID), TokenID: tokenID},
+			api.ProjectTokenUpdateRequest{Name: name})
+		return err
+	})
 }
 
 func (r *ProjectTokenResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {

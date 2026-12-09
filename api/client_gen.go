@@ -743,3 +743,445 @@ func (c *Client) UpdateThresholdMonitor(ctx context.Context, req UpdateThreshold
 		Accept:      "application/json",
 	})
 }
+
+// ValidateAnomalyMonitorCreate calls POST /internal/v1/monitors/{project_id}/validate/anomaly.
+//
+// Answer what creating an anomaly monitor with this body would store, or the 400 the create
+// would answer, and store nothing. A monitor of another kind that holds the body's key is
+// refused here as the create refuses it. Its id is 0, since no monitor was created. It
+// takes the project read level.
+func (c *Client) ValidateAnomalyMonitorCreate(ctx context.Context, req ValidateAnomalyMonitorCreateRequest, body ValidateAnomalyMonitorCreateBody) (*ValidateAnomalyMonitorCreateResponse, error) {
+	return do[ValidateAnomalyMonitorCreateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/monitors/{project_id}/validate/anomaly",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateAnomalyMonitorUpdate calls POST /internal/v1/monitors/{project_id}/{monitor_id}/validate/anomaly.
+//
+// Answer what updating the monitor into an anomaly monitor with this body would store, or
+// the 400 the update would answer, and store nothing. The stored monitor bounds a kind
+// change and keeps the channel links the body omits, as on the update. It takes the project
+// read level.
+func (c *Client) ValidateAnomalyMonitorUpdate(ctx context.Context, req ValidateAnomalyMonitorUpdateRequest, body ValidateAnomalyMonitorUpdateBody) (*ValidateAnomalyMonitorUpdateResponse, error) {
+	return do[ValidateAnomalyMonitorUpdateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/monitors/{project_id}/{monitor_id}/validate/anomaly",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateErrorMonitorCreate calls POST /internal/v1/monitors/{project_id}/validate/error.
+//
+// Answer what creating an error monitor with this body would store, or the 400 the create
+// would answer, and store nothing. A monitor of another kind that holds the body's key is
+// refused here as the create refuses it. Its id is 0, since no monitor was created. It
+// takes the project read level.
+func (c *Client) ValidateErrorMonitorCreate(ctx context.Context, req ValidateErrorMonitorCreateRequest, body ValidateErrorMonitorCreateBody) (*ValidateErrorMonitorCreateResponse, error) {
+	return do[ValidateErrorMonitorCreateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/monitors/{project_id}/validate/error",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateErrorMonitorUpdate calls POST /internal/v1/monitors/{project_id}/{monitor_id}/validate/error.
+//
+// Answer what updating the monitor into an error monitor with this body would store, or the
+// 400 the update would answer, and store nothing. The stored monitor bounds a kind change
+// and keeps the channel links the body omits, as on the update. It takes the project read
+// level.
+func (c *Client) ValidateErrorMonitorUpdate(ctx context.Context, req ValidateErrorMonitorUpdateRequest, body ValidateErrorMonitorUpdateBody) (*ValidateErrorMonitorUpdateResponse, error) {
+	return do[ValidateErrorMonitorUpdateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/monitors/{project_id}/{monitor_id}/validate/error",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateForecastMonitorCreate calls POST /internal/v1/monitors/{project_id}/validate/forecast.
+//
+// Answer what creating a forecast monitor with this body would store, or the 400 the create
+// would answer, and store nothing. A monitor of another kind that holds the body's key is
+// refused here as the create refuses it. Its id is 0, since no monitor was created. It
+// takes the project read level.
+func (c *Client) ValidateForecastMonitorCreate(ctx context.Context, req ValidateForecastMonitorCreateRequest, body ValidateForecastMonitorCreateBody) (*ValidateForecastMonitorCreateResponse, error) {
+	return do[ValidateForecastMonitorCreateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/monitors/{project_id}/validate/forecast",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateForecastMonitorUpdate calls POST /internal/v1/monitors/{project_id}/{monitor_id}/validate/forecast.
+//
+// Answer what updating the monitor into a forecast monitor with this body would store, or
+// the 400 the update would answer, and store nothing. The stored monitor bounds a kind
+// change and keeps the channel links the body omits, as on the update. It takes the project
+// read level.
+func (c *Client) ValidateForecastMonitorUpdate(ctx context.Context, req ValidateForecastMonitorUpdateRequest, body ValidateForecastMonitorUpdateBody) (*ValidateForecastMonitorUpdateResponse, error) {
+	return do[ValidateForecastMonitorUpdateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/monitors/{project_id}/{monitor_id}/validate/forecast",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateNotificationChannelCreate calls POST /internal/v1/projects/{project_id}/notification-channels/validate.
+//
+// Answer what creating a notification channel with this body would store, or the 400 the
+// create would answer, and store nothing. No test message is sent, so an address or a token
+// the vendor refuses is refused only by the create. Its id is 0, since no channel was
+// created. It takes the project read level.
+func (c *Client) ValidateNotificationChannelCreate(ctx context.Context, req ValidateNotificationChannelCreateRequest, body ValidateNotificationChannelCreateBody) (*ValidateNotificationChannelCreateResponse, error) {
+	return do[ValidateNotificationChannelCreateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/projects/{project_id}/notification-channels/validate",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateNotificationChannelUpdate calls POST /internal/v1/projects/{project_id}/notification-channels/{channel_id}/validate.
+//
+// Answer what updating the channel with this body would store, or the 400 the update would
+// answer, and store nothing. The stored channel fixes the type and keeps the monitor links
+// the body omits, as on the update. No test message is sent. It takes the project read
+// level.
+func (c *Client) ValidateNotificationChannelUpdate(ctx context.Context, req ValidateNotificationChannelUpdateRequest, body ValidateNotificationChannelUpdateBody) (*ValidateNotificationChannelUpdateResponse, error) {
+	return do[ValidateNotificationChannelUpdateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/projects/{project_id}/notification-channels/{channel_id}/validate",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateOrgBudgetUpdate calls POST /internal/v1/orgs/{org_id}/budget/validate.
+//
+// Answer whether setting the organization's budget to this body would succeed, or the 400
+// the update would answer, and store nothing. It takes the update's permission.
+func (c *Client) ValidateOrgBudgetUpdate(ctx context.Context, req ValidateOrgBudgetUpdateRequest, body ValidateOrgBudgetUpdateBody) (*ValidateOrgBudgetUpdateResponse, error) {
+	return do[ValidateOrgBudgetUpdateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/orgs/{org_id}/budget/validate",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateOrgCreate calls POST /internal/v1/orgs/validate.
+//
+// Answer whether creating an organization with this body would succeed, or the refusal the
+// create would answer, and create nothing. It takes the create's permission.
+func (c *Client) ValidateOrgCreate(ctx context.Context, body ValidateOrgCreateBody) (*ValidateOrgCreateResponse, error) {
+	return do[ValidateOrgCreateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/orgs/validate",
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateOrgMemberSet calls POST /internal/v1/orgs/{org_id}/members/by-email/validate.
+//
+// Answer whether setting the membership of the address with this body would succeed, or the
+// refusal it would answer, and write and mail nothing. The answer is the same whether the
+// address has an account or not. It takes the set's permission.
+func (c *Client) ValidateOrgMemberSet(ctx context.Context, req ValidateOrgMemberSetRequest, body ValidateOrgMemberSetBody) (*ValidateOrgMemberSetResponse, error) {
+	return do[ValidateOrgMemberSetResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/orgs/{org_id}/members/by-email/validate",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateOrgUpdate calls POST /internal/v1/orgs/{org_id}/validate.
+//
+// Answer whether updating the organization with this body would succeed, or the refusal the
+// update would answer, and store nothing: the name, the token lifetime cap and SSO session
+// age choices, and what turning on the MFA or the SSO requirement needs. It takes the
+// update's permission.
+func (c *Client) ValidateOrgUpdate(ctx context.Context, req ValidateOrgUpdateRequest, body ValidateOrgUpdateBody) (*ValidateOrgUpdateResponse, error) {
+	return do[ValidateOrgUpdateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/orgs/{org_id}/validate",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateOrgUserRoleUpdate calls POST /internal/v1/orgs/{org_id}/users/{org_user_id}/validate.
+//
+// Answer whether changing the member's role to this body would succeed, or the refusal the
+// change would answer, and store nothing. It takes the change's permission.
+func (c *Client) ValidateOrgUserRoleUpdate(ctx context.Context, req ValidateOrgUserRoleUpdateRequest, body ValidateOrgUserRoleUpdateBody) (*ValidateOrgUserRoleUpdateResponse, error) {
+	return do[ValidateOrgUserRoleUpdateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/orgs/{org_id}/users/{org_user_id}/validate",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateOutlierMonitorCreate calls POST /internal/v1/monitors/{project_id}/validate/outlier.
+//
+// Answer what creating an outlier monitor with this body would store, or the 400 the create
+// would answer, and store nothing. A monitor of another kind that holds the body's key is
+// refused here as the create refuses it. Its id is 0, since no monitor was created. It
+// takes the project read level.
+func (c *Client) ValidateOutlierMonitorCreate(ctx context.Context, req ValidateOutlierMonitorCreateRequest, body ValidateOutlierMonitorCreateBody) (*ValidateOutlierMonitorCreateResponse, error) {
+	return do[ValidateOutlierMonitorCreateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/monitors/{project_id}/validate/outlier",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateOutlierMonitorUpdate calls POST /internal/v1/monitors/{project_id}/{monitor_id}/validate/outlier.
+//
+// Answer what updating the monitor into an outlier monitor with this body would store, or
+// the 400 the update would answer, and store nothing. The stored monitor bounds a kind
+// change and keeps the channel links the body omits, as on the update. It takes the project
+// read level.
+func (c *Client) ValidateOutlierMonitorUpdate(ctx context.Context, req ValidateOutlierMonitorUpdateRequest, body ValidateOutlierMonitorUpdateBody) (*ValidateOutlierMonitorUpdateResponse, error) {
+	return do[ValidateOutlierMonitorUpdateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/monitors/{project_id}/{monitor_id}/validate/outlier",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateProjectCreate calls POST /internal/v1/orgs/{org_id}/projects/validate.
+//
+// Answer whether creating a project with this body would succeed, or the 400 the create
+// would answer, and store nothing. It runs the create's rules: the name, the sampling
+// settings and the retention limits of this server. It takes the create's permission.
+func (c *Client) ValidateProjectCreate(ctx context.Context, req ValidateProjectCreateRequest, body ValidateProjectCreateBody) (*ValidateProjectCreateResponse, error) {
+	return do[ValidateProjectCreateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/orgs/{org_id}/projects/validate",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateProjectNewPatch calls POST /internal/v1/orgs/{org_id}/projects/validate/patch.
+//
+// Answer whether patching the view settings of a project the create has just stored would
+// succeed, or the 400 the patch would answer, and store nothing. It runs the rules of the
+// settings the body writes; validate_project_create checks the rest. It takes the create's
+// permission.
+func (c *Client) ValidateProjectNewPatch(ctx context.Context, req ValidateProjectNewPatchRequest, body ValidateProjectNewPatchBody) (*ValidateProjectNewPatchResponse, error) {
+	return do[ValidateProjectNewPatchResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/orgs/{org_id}/projects/validate/patch",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateProjectPatch calls POST /internal/v1/projects/{project_id}/validate/patch.
+//
+// Answer whether patching the project's view settings with this body would succeed, or the
+// 400 the patch would answer, and store nothing. It runs the patch's rules over the stored
+// project. It takes the patch's permission.
+func (c *Client) ValidateProjectPatch(ctx context.Context, req ValidateProjectPatchRequest, body ValidateProjectPatchBody) (*ValidateProjectPatchResponse, error) {
+	return do[ValidateProjectPatchResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/projects/{project_id}/validate/patch",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateProjectTokenCreate calls POST /internal/v1/projects/{project_id}/tokens/validate.
+//
+// Answer whether creating a project token with this body would succeed, or the refusal the
+// create would answer: a 400 for a blank name, or a 409 when the project holds its most
+// tokens. It mints nothing. It takes the create's permission.
+func (c *Client) ValidateProjectTokenCreate(ctx context.Context, req ValidateProjectTokenCreateRequest, body ValidateProjectTokenCreateBody) (*ValidateProjectTokenCreateResponse, error) {
+	return do[ValidateProjectTokenCreateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/projects/{project_id}/tokens/validate",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateProjectTokenUpdate calls POST /internal/v1/projects/{project_id}/tokens/{token_id}/validate.
+//
+// Answer whether renaming the token with this body would succeed, or the refusal the update
+// would answer, and store nothing. It takes the update's permission.
+func (c *Client) ValidateProjectTokenUpdate(ctx context.Context, req ValidateProjectTokenUpdateRequest, body ValidateProjectTokenUpdateBody) (*ValidateProjectTokenUpdateResponse, error) {
+	return do[ValidateProjectTokenUpdateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/projects/{project_id}/tokens/{token_id}/validate",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateProjectUpdate calls POST /internal/v1/projects/{project_id}/validate.
+//
+// Answer whether updating the project with this body would succeed, or the 400 the update
+// would answer, and store nothing. It runs the update's rules over the stored project. It
+// takes the update's permission.
+func (c *Client) ValidateProjectUpdate(ctx context.Context, req ValidateProjectUpdateRequest, body ValidateProjectUpdateBody) (*ValidateProjectUpdateResponse, error) {
+	return do[ValidateProjectUpdateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/projects/{project_id}/validate",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateSLOMonitorCreate calls POST /internal/v1/monitors/{project_id}/validate/slo.
+//
+// Answer what creating an SLO monitor with this body would store, or the 400 the create
+// would answer, and store nothing. A monitor of another kind that holds the body's key is
+// refused here as the create refuses it. Its id is 0, since no monitor was created. It
+// takes the project read level.
+func (c *Client) ValidateSLOMonitorCreate(ctx context.Context, req ValidateSLOMonitorCreateRequest, body ValidateSLOMonitorCreateBody) (*ValidateSLOMonitorCreateResponse, error) {
+	return do[ValidateSLOMonitorCreateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/monitors/{project_id}/validate/slo",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateSLOMonitorUpdate calls POST /internal/v1/monitors/{project_id}/{monitor_id}/validate/slo.
+//
+// Answer what updating the monitor into an SLO monitor with this body would store, or the
+// 400 the update would answer, and store nothing. The stored monitor bounds a kind change
+// and keeps the channel links the body omits, as on the update. It takes the project read
+// level.
+func (c *Client) ValidateSLOMonitorUpdate(ctx context.Context, req ValidateSLOMonitorUpdateRequest, body ValidateSLOMonitorUpdateBody) (*ValidateSLOMonitorUpdateResponse, error) {
+	return do[ValidateSLOMonitorUpdateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/monitors/{project_id}/{monitor_id}/validate/slo",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateTeamCreate calls POST /internal/v1/orgs/{org_id}/teams/validate.
+//
+// Answer whether creating a team with this body would succeed, or the refusal the create
+// would answer: a 400 for a blank name, or a 409 when the org holds its most teams. It
+// stores nothing. It takes the create's permission.
+func (c *Client) ValidateTeamCreate(ctx context.Context, req ValidateTeamCreateRequest, body ValidateTeamCreateBody) (*ValidateTeamCreateResponse, error) {
+	return do[ValidateTeamCreateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/orgs/{org_id}/teams/validate",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateTeamUpdate calls POST /internal/v1/orgs/{org_id}/teams/{team_id}/validate.
+//
+// Answer whether updating the team with this body would succeed, or the 400 the update
+// would answer, and store nothing. It takes the update's permission.
+func (c *Client) ValidateTeamUpdate(ctx context.Context, req ValidateTeamUpdateRequest, body ValidateTeamUpdateBody) (*ValidateTeamUpdateResponse, error) {
+	return do[ValidateTeamUpdateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/orgs/{org_id}/teams/{team_id}/validate",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateThresholdMonitorCreate calls POST /internal/v1/monitors/{project_id}/validate/threshold.
+//
+// Answer what creating a threshold monitor with this body would store, or the 400 the
+// create would answer, and store nothing. A monitor of another kind that holds the body's
+// key is refused here as the create refuses it. Its id is 0, since no monitor was created.
+// It takes the project read level.
+func (c *Client) ValidateThresholdMonitorCreate(ctx context.Context, req ValidateThresholdMonitorCreateRequest, body ValidateThresholdMonitorCreateBody) (*ValidateThresholdMonitorCreateResponse, error) {
+	return do[ValidateThresholdMonitorCreateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/monitors/{project_id}/validate/threshold",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateThresholdMonitorUpdate calls POST /internal/v1/monitors/{project_id}/{monitor_id}/validate/threshold.
+//
+// Answer what updating the monitor into a threshold monitor with this body would store, or
+// the 400 the update would answer, and store nothing. The stored monitor bounds a kind
+// change and keeps the channel links the body omits, as on the update. It takes the project
+// read level.
+func (c *Client) ValidateThresholdMonitorUpdate(ctx context.Context, req ValidateThresholdMonitorUpdateRequest, body ValidateThresholdMonitorUpdateBody) (*ValidateThresholdMonitorUpdateResponse, error) {
+	return do[ValidateThresholdMonitorUpdateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/monitors/{project_id}/{monitor_id}/validate/threshold",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}

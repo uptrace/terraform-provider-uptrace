@@ -21,6 +21,7 @@ var (
 	_ resource.Resource                   = &SlackChannelResource{}
 	_ resource.ResourceWithConfigure      = &SlackChannelResource{}
 	_ resource.ResourceWithImportState    = &SlackChannelResource{}
+	_ resource.ResourceWithModifyPlan     = &SlackChannelResource{}
 	_ resource.ResourceWithValidateConfig = &SlackChannelResource{}
 )
 
@@ -117,6 +118,12 @@ func (r *SlackChannelResource) ValidateConfig(ctx context.Context, req resource.
 		requireField(cfg.Channel, path.Root("channel"), `auth_method is "token"`, &resp.Diagnostics)
 		forbidField(cfg.WebhookURL, path.Root("webhook_url"), `auth_method is "token"`, &resp.Diagnostics)
 	}
+}
+
+// ModifyPlan asks the server whether it would save the channel the plan
+// creates or changes (channelModifyPlan).
+func (r *SlackChannelResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	channelModifyPlan(ctx, r.client, req, resp, slackCRUD)
 }
 
 func (r *SlackChannelResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {

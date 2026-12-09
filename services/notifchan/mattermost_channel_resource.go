@@ -18,6 +18,7 @@ var (
 	_ resource.Resource                = &MattermostChannelResource{}
 	_ resource.ResourceWithConfigure   = &MattermostChannelResource{}
 	_ resource.ResourceWithImportState = &MattermostChannelResource{}
+	_ resource.ResourceWithModifyPlan  = &MattermostChannelResource{}
 )
 
 type MattermostChannelResource struct {
@@ -70,6 +71,12 @@ func (r *MattermostChannelResource) Schema(_ context.Context, _ resource.SchemaR
 
 func (r *MattermostChannelResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.client = tfutil.FromProviderData[client.Client](req.ProviderData, &resp.Diagnostics)
+}
+
+// ModifyPlan asks the server whether it would save the channel the plan
+// creates or changes (channelModifyPlan).
+func (r *MattermostChannelResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	channelModifyPlan(ctx, r.client, req, resp, mattermostCRUD)
 }
 
 func (r *MattermostChannelResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {

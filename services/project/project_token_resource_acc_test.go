@@ -3,6 +3,7 @@ package project_test
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strconv"
 	"testing"
 
@@ -182,4 +183,27 @@ func deleteProjectTokenOutOfBand(t *testing.T, projectIDStr, tokenIDStr string) 
 	if err != nil && !client.IsNotFound(err) {
 		t.Fatalf("delete project token %d out-of-band: %v", tokenID, err)
 	}
+}
+
+// TestAccProjectToken_refusedAtPlan pins the plan-time check against the
+// server's validate routes: the server trims a token name and refuses one of
+// whitespace alone, and the plan of the create fails once the project exists.
+func TestAccProjectToken_refusedAtPlan(t *testing.T) {
+	const (
+		orgName     = "acc-token-refused-org"
+		projectName = "acc-token-refused-project"
+	)
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testutil.PreCheck(t) },
+		ProtoV6ProviderFactories: testutil.ProtoV6ProviderFactories,
+		CheckDestroy:             testAccCheckProjectTokenDestroy(t),
+		Steps: []resource.TestStep{
+			{Config: testAccProjectConfig(orgName, projectName)},
+			{
+				Config:      testAccProjectTokenConfig(orgName, projectName, "   "),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`refuses this project token`),
+			},
+		},
+	})
 }

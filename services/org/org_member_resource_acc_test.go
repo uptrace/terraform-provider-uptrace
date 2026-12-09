@@ -336,3 +336,25 @@ func TestAccOrgMember_projectOverrides(t *testing.T) {
 		},
 	})
 }
+
+// TestAccOrgMember_refusedAtPlan pins the plan-time check against the server's
+// validate route: a team the org does not hold is a rule only the server can
+// check, and it fails the plan of the update, before any apply. The server
+// runs the set and rolls it back, so the plan mails no one.
+func TestAccOrgMember_refusedAtPlan(t *testing.T) {
+	email := testutil.AcceptanceTestUserEmail("acc-org-member-refused")
+	const orgName = "acc-om-refused-org"
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testutil.PreCheck(t) },
+		ProtoV6ProviderFactories: testutil.ProtoV6ProviderFactories,
+		CheckDestroy:             testAccCheckOrgMemberDestroy(t),
+		Steps: []resource.TestStep{
+			{Config: testAccOrgMemberConfig(orgName, email, "member", "[uptrace_team.test.id]")},
+			{
+				Config:      testAccOrgMemberConfig(orgName, email, "member", `["999999999"]`),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`refuses this org member`),
+			},
+		},
+	})
+}

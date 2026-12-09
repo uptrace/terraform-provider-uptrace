@@ -21,6 +21,7 @@ var (
 	_ resource.Resource                = &OpsgenieChannelResource{}
 	_ resource.ResourceWithConfigure   = &OpsgenieChannelResource{}
 	_ resource.ResourceWithImportState = &OpsgenieChannelResource{}
+	_ resource.ResourceWithModifyPlan  = &OpsgenieChannelResource{}
 )
 
 var opsgeniePriorities = []string{"P1", "P2", "P3", "P4", "P5"}
@@ -102,6 +103,12 @@ func (r *OpsgenieChannelResource) Schema(_ context.Context, _ resource.SchemaReq
 
 func (r *OpsgenieChannelResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.client = tfutil.FromProviderData[client.Client](req.ProviderData, &resp.Diagnostics)
+}
+
+// ModifyPlan asks the server whether it would save the channel the plan
+// creates or changes (channelModifyPlan).
+func (r *OpsgenieChannelResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	channelModifyPlan(ctx, r.client, req, resp, opsgenieCRUD)
 }
 
 func (r *OpsgenieChannelResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {

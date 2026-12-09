@@ -3,6 +3,7 @@ package org_test
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strconv"
 	"testing"
 
@@ -192,6 +193,27 @@ func TestAccOrg_removeBudgetKeepsCurrentBudget(t *testing.T) {
 					resource.TestCheckResourceAttr("uptrace_org.test", "budget", "500"),
 				),
 			},
+		},
+	})
+}
+
+// TestAccOrg_refusedAtPlan pins the plan-time check against the server's
+// validate routes: a budget over the server's limit fails the plan of the
+// update, before any apply.
+func TestAccOrg_refusedAtPlan(t *testing.T) {
+	const name = "acc-org-refused"
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testutil.PreCheck(t) },
+		ProtoV6ProviderFactories: testutil.ProtoV6ProviderFactories,
+		CheckDestroy:             testAccCheckOrgDestroy(t),
+		Steps: []resource.TestStep{
+			{Config: testAccOrgConfigWithBudget(name, 100)},
+			{
+				Config:      testAccOrgConfigWithBudget(name, 1e12),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`refuses this org budget`),
+			},
+			{Config: testAccOrgConfigWithBudget(name, 100), PlanOnly: true},
 		},
 	})
 }

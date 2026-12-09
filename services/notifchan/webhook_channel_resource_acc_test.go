@@ -2,6 +2,7 @@ package notifchan_test
 
 import (
 	"fmt"
+	"regexp"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -158,6 +159,49 @@ func TestAccWebhookChannel_disappearsOutOfBand(t *testing.T) {
 					resource.TestCheckResourceAttr("uptrace_webhook_channel.test", "name", "acc-webhook-disappear"),
 				),
 			},
+		},
+	})
+}
+
+// TestAccWebhookChannel_refusedAtPlan pins the plan-time check against the
+// server's validate routes: a link to a monitor the project does not hold is a
+// rule only the server can check, and it fails the plan of an update, so no
+// apply starts.
+func TestAccWebhookChannel_refusedAtPlan(t *testing.T) {
+	const (
+		orgName     = "acc-webhook-refused-org"
+		projectName = "acc-webhook-refused-project"
+		webhookURL  = "https://example.com/alerts"
+	)
+	base := testAccWebhookChannelConfig(orgName, projectName, "acc-webhook-refused", webhookURL)
+	linked := fmt.Sprintf(`
+resource "uptrace_org" "test" {
+  name = %q
+}
+
+resource "uptrace_project" "test" {
+  org_id = uptrace_org.test.id
+  name   = %q
+}
+
+resource "uptrace_webhook_channel" "test" {
+  project_id  = uptrace_project.test.id
+  name        = "acc-webhook-refused"
+  priorities  = ["high"]
+  url         = %q
+  match_all   = false
+  monitor_ids = ["999999999"]
+}
+`, orgName, projectName, webhookURL)
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testutil.PreCheck(t) },
+		ProtoV6ProviderFactories: testutil.ProtoV6ProviderFactories,
+		CheckDestroy:             testAccCheckChannelDestroy(t, "uptrace_webhook_channel"),
+		Steps: []resource.TestStep{
+			{Config: base},
+			{Config: linked, PlanOnly: true, ExpectError: regexp.MustCompile(`refuses this webhook channel`)},
+			{Config: base, PlanOnly: true},
 		},
 	})
 }

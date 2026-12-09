@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -22,6 +23,7 @@ var (
 	_ resource.Resource                = &TeamResource{}
 	_ resource.ResourceWithConfigure   = &TeamResource{}
 	_ resource.ResourceWithImportState = &TeamResource{}
+	_ resource.ResourceWithModifyPlan  = &TeamResource{}
 )
 
 // A team only adds project access, so it cannot hold none: the API refuses it.
@@ -129,6 +131,60 @@ func (r *TeamResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 
 func (r *TeamResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.client = tfutil.FromProviderData[client.Client](req.ProviderData, &resp.Diagnostics)
+}
+
+// ModifyPlan asks the server whether it would save the team the plan creates
+// or changes (tfutil.CheckOnServer): a create meets the name rule and the
+// org's team limit. It implements ADR-1543.
+func (r *TeamResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if !tfutil.ShouldCheckOnServer(r.client, req, resp.Plan) {
+		return
+	}
+	var plan teamModel
+	resp.Diagnostics.Append(resp.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	orgID, err := strconv.ParseUint(plan.OrgID.ValueString(), 10, 64)
+	if err != nil {
+		resp.Diagnostics.AddError("invalid org_id", err.Error())
+		return
+	}
+	var level *api.PermLevel
+	if !plan.PermLevel.IsNull() && !plan.PermLevel.IsUnknown() {
+		p := api.PermLevel(plan.PermLevel.ValueString())
+		level = &p
+	}
+
+	create := tfutil.PlansCreate(ctx, req, resp.Plan, &resp.Diagnostics, path.Root("org_id"))
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if create {
+		tfutil.CheckOnServer(ctx, &resp.Diagnostics, "team", func(ctx context.Context) error {
+			_, err := r.client.API.ValidateTeamCreate(ctx, api.ValidateTeamCreateRequest{OrgID: orgID},
+				api.TeamCreateRequest{Name: plan.Name.ValueString(), PermLevel: level})
+			return err
+		})
+		return
+	}
+
+	var state teamModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	teamID, err := strconv.ParseUint(state.ID.ValueString(), 10, 64)
+	if err != nil {
+		resp.Diagnostics.AddError("invalid team ID", err.Error())
+		return
+	}
+	name := plan.Name.ValueString()
+	tfutil.CheckOnServer(ctx, &resp.Diagnostics, "team", func(ctx context.Context) error {
+		_, err := r.client.API.ValidateTeamUpdate(ctx, api.ValidateTeamUpdateRequest{OrgID: orgID, TeamID: teamID},
+			api.TeamUpdateRequest{Name: &name, PermLevel: level})
+		return err
+	})
 }
 
 func (r *TeamResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {

@@ -20,6 +20,7 @@ var (
 	_ resource.Resource                = &ServicenowChannelResource{}
 	_ resource.ResourceWithConfigure   = &ServicenowChannelResource{}
 	_ resource.ResourceWithImportState = &ServicenowChannelResource{}
+	_ resource.ResourceWithModifyPlan  = &ServicenowChannelResource{}
 )
 
 var (
@@ -129,6 +130,12 @@ func (r *ServicenowChannelResource) Schema(_ context.Context, _ resource.SchemaR
 
 func (r *ServicenowChannelResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.client = tfutil.FromProviderData[client.Client](req.ProviderData, &resp.Diagnostics)
+}
+
+// ModifyPlan asks the server whether it would save the channel the plan
+// creates or changes (channelModifyPlan).
+func (r *ServicenowChannelResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	channelModifyPlan(ctx, r.client, req, resp, servicenowCRUD)
 }
 
 func (r *ServicenowChannelResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {

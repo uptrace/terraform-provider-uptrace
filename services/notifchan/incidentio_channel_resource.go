@@ -18,6 +18,7 @@ var (
 	_ resource.Resource                = &IncidentioChannelResource{}
 	_ resource.ResourceWithConfigure   = &IncidentioChannelResource{}
 	_ resource.ResourceWithImportState = &IncidentioChannelResource{}
+	_ resource.ResourceWithModifyPlan  = &IncidentioChannelResource{}
 )
 
 type IncidentioChannelResource struct {
@@ -75,6 +76,12 @@ func (r *IncidentioChannelResource) Schema(_ context.Context, _ resource.SchemaR
 
 func (r *IncidentioChannelResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.client = tfutil.FromProviderData[client.Client](req.ProviderData, &resp.Diagnostics)
+}
+
+// ModifyPlan asks the server whether it would save the channel the plan
+// creates or changes (channelModifyPlan).
+func (r *IncidentioChannelResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	channelModifyPlan(ctx, r.client, req, resp, incidentioCRUD)
 }
 
 func (r *IncidentioChannelResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {

@@ -32,6 +32,7 @@ var (
 	_ resource.ResourceWithConfigure      = &OrgMemberResource{}
 	_ resource.ResourceWithImportState    = &OrgMemberResource{}
 	_ resource.ResourceWithValidateConfig = &OrgMemberResource{}
+	_ resource.ResourceWithModifyPlan     = &OrgMemberResource{}
 )
 
 // userRoleValidator accepts the organization roles. uptrace_org_member and
@@ -301,41 +302,76 @@ func (r *OrgMemberResource) ImportState(ctx context.Context, req resource.Import
 		types.MapValueMust(types.StringType, map[string]attr.Value{}))...)
 }
 
-// set sends the plan's role, teams and project overrides, and writes the answer
-// back to plan. A null project_overrides sends no key, so the server keeps the
-// overrides it holds.
-func (r *OrgMemberResource) set(ctx context.Context, plan *orgMemberModel, failed string) diag.Diagnostics {
+// setRequest is the body set sends for plan: its role, its teams in order, and
+// its project overrides, which a null map leaves out. ModifyPlan sends the same
+// body to the validate route.
+func setRequest(ctx context.Context, plan *orgMemberModel) (uint64, api.OrgMemberSetRequest, diag.Diagnostics) {
 	var diags diag.Diagnostics
 
 	orgID, err := strconv.ParseUint(plan.OrgID.ValueString(), 10, 64)
 	if err != nil {
 		diags.AddAttributeError(path.Root("org_id"), "invalid org_id", err.Error())
-		return diags
+		return 0, api.OrgMemberSetRequest{}, diags
 	}
 	teamIDs, d := tfutil.Uint64sFromSet(ctx, path.Root("team_ids"), plan.TeamIDs)
 	diags.Append(d...)
 	if diags.HasError() {
-		return diags
+		return 0, api.OrgMemberSetRequest{}, diags
 	}
 	slices.Sort(teamIDs)
+
+	overrides, d := projectOverridesFromMap(plan.ProjectOverrides)
+	diags.Append(d...)
+	if diags.HasError() {
+		return 0, api.OrgMemberSetRequest{}, diags
+	}
+	return orgID, api.OrgMemberSetRequest{
+		Email:            plan.Email.ValueString(),
+		Role:             api.UserRole(plan.Role.ValueString()),
+		TeamIDs:          teamIDs,
+		ProjectOverrides: overrides,
+	}, diags
+}
+
+// ModifyPlan asks the server whether it would set the membership the plan
+// creates or changes, with the body the apply would send (tfutil.CheckOnServer).
+// The server runs the set and rolls it back, so the check meets every rule the
+// set does and mails no one. It implements ADR-1543.
+func (r *OrgMemberResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if !tfutil.ShouldCheckOnServer(r.client, req, resp.Plan) {
+		return
+	}
+	var plan orgMemberModel
+	resp.Diagnostics.Append(resp.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	orgID, body, diags := setRequest(ctx, &plan)
+	if diags.HasError() {
+		// The apply reports the configuration it cannot send.
+		return
+	}
+	tfutil.CheckOnServer(ctx, &resp.Diagnostics, "org member", func(ctx context.Context) error {
+		_, err := r.client.API.ValidateOrgMemberSet(ctx, api.ValidateOrgMemberSetRequest{OrgID: orgID}, body)
+		return err
+	})
+}
+
+// set sends the plan's role, teams and project overrides, and writes the answer
+// back to plan. A null project_overrides sends no key, so the server keeps the
+// overrides it holds.
+func (r *OrgMemberResource) set(ctx context.Context, plan *orgMemberModel, failed string) diag.Diagnostics {
+	orgID, body, diags := setRequest(ctx, plan)
+	if diags.HasError() {
+		return diags
+	}
 
 	tflog.Info(ctx, "setting org_member", map[string]any{
 		"org_id": plan.OrgID.ValueString(),
 		"role":   plan.Role.ValueString(),
 	})
 
-	overrides, d := projectOverridesFromMap(plan.ProjectOverrides)
-	diags.Append(d...)
-	if diags.HasError() {
-		return diags
-	}
-
-	out, err := r.client.API.SetOrgMember(ctx, api.SetOrgMemberRequest{OrgID: orgID}, api.OrgMemberSetRequest{
-		Email:            plan.Email.ValueString(),
-		Role:             api.UserRole(plan.Role.ValueString()),
-		TeamIDs:          teamIDs,
-		ProjectOverrides: overrides,
-	})
+	out, err := r.client.API.SetOrgMember(ctx, api.SetOrgMemberRequest{OrgID: orgID}, body)
 	if err != nil {
 		tfutil.AddAPIError(&diags, failed, err)
 		return diags

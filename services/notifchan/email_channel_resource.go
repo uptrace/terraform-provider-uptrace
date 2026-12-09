@@ -22,6 +22,7 @@ var (
 	_ resource.Resource                   = &EmailChannelResource{}
 	_ resource.ResourceWithConfigure      = &EmailChannelResource{}
 	_ resource.ResourceWithImportState    = &EmailChannelResource{}
+	_ resource.ResourceWithModifyPlan     = &EmailChannelResource{}
 	_ resource.ResourceWithValidateConfig = &EmailChannelResource{}
 )
 
@@ -131,6 +132,12 @@ func validateEmailAudience(everyone types.Bool, teamIDs, userIDs types.Set, diag
 			"Set everyone = true, or at least one of team_ids and user_ids.",
 		)
 	}
+}
+
+// ModifyPlan asks the server whether it would save the channel the plan
+// creates or changes (channelModifyPlan).
+func (r *EmailChannelResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	channelModifyPlan(ctx, r.client, req, resp, emailCRUD)
 }
 
 func (r *EmailChannelResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {

@@ -4,8 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"strconv"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 
@@ -197,6 +200,64 @@ func channelUpdate[M any](ctx context.Context, c *client.Client, plan *M, h chan
 
 	diags.Append(applyAPI(ctx, h, &out.Channel, plan)...)
 	return diags
+}
+
+// channelModifyPlan asks the server's validate route about a channel the plan
+// creates or changes, with the body the apply would send. A refusal fails the
+// plan (tfutil.CheckOnServer). The route sends no test message, so an address
+// or a token the vendor refuses is still refused only by the apply. It
+// implements ADR-1543.
+func channelModifyPlan[M any](
+	ctx context.Context, c *client.Client, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse, h channelCRUD[M],
+) {
+	if !tfutil.ShouldCheckOnServer(c, req, resp.Plan) {
+		return
+	}
+	plan := new(M)
+	resp.Diagnostics.Append(resp.Plan.Get(ctx, plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	projectID, err := strconv.ParseUint(h.ProjectID(plan).ValueString(), 10, 32)
+	if err != nil {
+		resp.Diagnostics.AddError("invalid project_id", err.Error())
+		return
+	}
+	// A create, a replacement included (tfutil.PlansCreate), asks the create's
+	// route with channel ID 0.
+	create := tfutil.PlansCreate(ctx, req, resp.Plan, &resp.Diagnostics, path.Root("project_id"))
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	var channelID uint64
+	if !create {
+		state := new(M)
+		resp.Diagnostics.Append(req.State.Get(ctx, state)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		if channelID, err = strconv.ParseUint(h.ID(state).ValueString(), 10, 64); err != nil {
+			resp.Diagnostics.AddError("invalid channel ID", err.Error())
+			return
+		}
+	}
+	body, d := buildAPI(ctx, h, plan)
+	resp.Diagnostics.Append(d...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	what := strings.ReplaceAll(h.TypeName, "_", " ")
+	tfutil.CheckOnServer(ctx, &resp.Diagnostics, what, func(ctx context.Context) error {
+		if channelID == 0 {
+			_, err := c.API.ValidateNotificationChannelCreate(ctx,
+				api.ValidateNotificationChannelCreateRequest{ProjectID: uint32(projectID)}, *body)
+			return err
+		}
+		_, err := c.API.ValidateNotificationChannelUpdate(ctx,
+			api.ValidateNotificationChannelUpdateRequest{ProjectID: uint32(projectID), ChannelID: channelID}, *body)
+		return err
+	})
 }
 
 func channelDelete[M any](ctx context.Context, c *client.Client, state *M, h channelCRUD[M]) diag.Diagnostics {

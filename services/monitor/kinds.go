@@ -376,6 +376,14 @@ var thresholdKind = &kind{
 			return c.API.UpdateThresholdMonitor(ctx, api.UpdateThresholdMonitorRequest{ProjectID: projectID, MonitorID: id}, *b)
 		})
 	},
+	validate: func(ctx context.Context, c *client.Client, projectID uint32, id uint64, body []byte) (*api.MonitorSummaryResponse, error) {
+		return sendAs(body, func(b *api.ThresholdMonitorRequest) (*api.MonitorSummaryResponse, error) {
+			if id == 0 {
+				return c.API.ValidateThresholdMonitorCreate(ctx, api.ValidateThresholdMonitorCreateRequest{ProjectID: projectID}, *b)
+			}
+			return c.API.ValidateThresholdMonitorUpdate(ctx, api.ValidateThresholdMonitorUpdateRequest{ProjectID: projectID, MonitorID: id}, *b)
+		})
+	},
 }
 
 func init() {
@@ -485,6 +493,14 @@ var anomalyKind = &kind{
 			return c.API.UpdateAnomalyMonitor(ctx, api.UpdateAnomalyMonitorRequest{ProjectID: projectID, MonitorID: id}, *b)
 		})
 	},
+	validate: func(ctx context.Context, c *client.Client, projectID uint32, id uint64, body []byte) (*api.MonitorSummaryResponse, error) {
+		return sendAs(body, func(b *api.AnomalyMonitorRequest) (*api.MonitorSummaryResponse, error) {
+			if id == 0 {
+				return c.API.ValidateAnomalyMonitorCreate(ctx, api.ValidateAnomalyMonitorCreateRequest{ProjectID: projectID}, *b)
+			}
+			return c.API.ValidateAnomalyMonitorUpdate(ctx, api.ValidateAnomalyMonitorUpdateRequest{ProjectID: projectID, MonitorID: id}, *b)
+		})
+	},
 }
 
 func init() {
@@ -563,6 +579,14 @@ var outlierKind = &kind{
 	update: func(ctx context.Context, c *client.Client, projectID uint32, id uint64, body []byte) (*api.MonitorSummaryResponse, error) {
 		return sendAs(body, func(b *api.OutlierMonitorRequest) (*api.MonitorSummaryResponse, error) {
 			return c.API.UpdateOutlierMonitor(ctx, api.UpdateOutlierMonitorRequest{ProjectID: projectID, MonitorID: id}, *b)
+		})
+	},
+	validate: func(ctx context.Context, c *client.Client, projectID uint32, id uint64, body []byte) (*api.MonitorSummaryResponse, error) {
+		return sendAs(body, func(b *api.OutlierMonitorRequest) (*api.MonitorSummaryResponse, error) {
+			if id == 0 {
+				return c.API.ValidateOutlierMonitorCreate(ctx, api.ValidateOutlierMonitorCreateRequest{ProjectID: projectID}, *b)
+			}
+			return c.API.ValidateOutlierMonitorUpdate(ctx, api.ValidateOutlierMonitorUpdateRequest{ProjectID: projectID, MonitorID: id}, *b)
 		})
 	},
 }
@@ -644,6 +668,14 @@ var forecastKind = &kind{
 			return c.API.UpdateForecastMonitor(ctx, api.UpdateForecastMonitorRequest{ProjectID: projectID, MonitorID: id}, *b)
 		})
 	},
+	validate: func(ctx context.Context, c *client.Client, projectID uint32, id uint64, body []byte) (*api.MonitorSummaryResponse, error) {
+		return sendAs(body, func(b *api.ForecastMonitorRequest) (*api.MonitorSummaryResponse, error) {
+			if id == 0 {
+				return c.API.ValidateForecastMonitorCreate(ctx, api.ValidateForecastMonitorCreateRequest{ProjectID: projectID}, *b)
+			}
+			return c.API.ValidateForecastMonitorUpdate(ctx, api.ValidateForecastMonitorUpdateRequest{ProjectID: projectID, MonitorID: id}, *b)
+		})
+	},
 }
 
 func init() {
@@ -714,6 +746,14 @@ var errorKind = &kind{
 	update: func(ctx context.Context, c *client.Client, projectID uint32, id uint64, body []byte) (*api.MonitorSummaryResponse, error) {
 		return sendAs(body, func(b *api.ErrorMonitorRequest) (*api.MonitorSummaryResponse, error) {
 			return c.API.UpdateErrorMonitor(ctx, api.UpdateErrorMonitorRequest{ProjectID: projectID, MonitorID: id}, *b)
+		})
+	},
+	validate: func(ctx context.Context, c *client.Client, projectID uint32, id uint64, body []byte) (*api.MonitorSummaryResponse, error) {
+		return sendAs(body, func(b *api.ErrorMonitorRequest) (*api.MonitorSummaryResponse, error) {
+			if id == 0 {
+				return c.API.ValidateErrorMonitorCreate(ctx, api.ValidateErrorMonitorCreateRequest{ProjectID: projectID}, *b)
+			}
+			return c.API.ValidateErrorMonitorUpdate(ctx, api.ValidateErrorMonitorUpdateRequest{ProjectID: projectID, MonitorID: id}, *b)
 		})
 	},
 }
@@ -869,6 +909,14 @@ var sloKind = &kind{
 	update: func(ctx context.Context, c *client.Client, projectID uint32, id uint64, body []byte) (*api.MonitorSummaryResponse, error) {
 		return sendAs(body, func(b *api.SLOMonitorRequest) (*api.MonitorSummaryResponse, error) {
 			return c.API.UpdateSLOMonitor(ctx, api.UpdateSLOMonitorRequest{ProjectID: projectID, MonitorID: id}, *b)
+		})
+	},
+	validate: func(ctx context.Context, c *client.Client, projectID uint32, id uint64, body []byte) (*api.MonitorSummaryResponse, error) {
+		return sendAs(body, func(b *api.SLOMonitorRequest) (*api.MonitorSummaryResponse, error) {
+			if id == 0 {
+				return c.API.ValidateSLOMonitorCreate(ctx, api.ValidateSLOMonitorCreateRequest{ProjectID: projectID}, *b)
+			}
+			return c.API.ValidateSLOMonitorUpdate(ctx, api.ValidateSLOMonitorUpdateRequest{ProjectID: projectID, MonitorID: id}, *b)
 		})
 	},
 }

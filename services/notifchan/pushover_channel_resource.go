@@ -20,6 +20,7 @@ var (
 	_ resource.Resource                = &PushoverChannelResource{}
 	_ resource.ResourceWithConfigure   = &PushoverChannelResource{}
 	_ resource.ResourceWithImportState = &PushoverChannelResource{}
+	_ resource.ResourceWithModifyPlan  = &PushoverChannelResource{}
 )
 
 type PushoverChannelResource struct {
@@ -91,6 +92,12 @@ func (r *PushoverChannelResource) Schema(_ context.Context, _ resource.SchemaReq
 
 func (r *PushoverChannelResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.client = tfutil.FromProviderData[client.Client](req.ProviderData, &resp.Diagnostics)
+}
+
+// ModifyPlan asks the server whether it would save the channel the plan
+// creates or changes (channelModifyPlan).
+func (r *PushoverChannelResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	channelModifyPlan(ctx, r.client, req, resp, pushoverCRUD)
 }
 
 func (r *PushoverChannelResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
