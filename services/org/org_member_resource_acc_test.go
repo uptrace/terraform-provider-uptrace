@@ -13,7 +13,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
 	"github.com/uptrace/terraform/api"
-	"github.com/uptrace/terraform/client"
 	"github.com/uptrace/terraform/services/org"
 	"github.com/uptrace/terraform/testutil"
 )
@@ -50,12 +49,12 @@ func testAccCheckOrgMemberDestroy(t *testing.T) resource.TestCheckFunc {
 				return fmt.Errorf("invalid org_id: %w", err)
 			}
 			email := rs.Primary.Attributes["email"]
-			_, err = c.API.GetOrgMember(context.Background(), api.GetOrgMemberRequest{OrgID: orgID, Email: email})
-			if err == nil {
-				return fmt.Errorf("org_member %s still exists in org %d after destroy", email, orgID)
-			}
-			if !client.IsNotFound(err) {
-				return fmt.Errorf("get org_member after destroy: %w", err)
+			err = testutil.CheckGone(context.Background(), fmt.Sprintf("org_member %s in org %d", email, orgID), func(ctx context.Context) error {
+				_, err := c.API.GetOrgMember(ctx, api.GetOrgMemberRequest{OrgID: orgID, Email: email})
+				return err
+			})
+			if err != nil {
+				return err
 			}
 		}
 		return nil

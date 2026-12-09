@@ -54,12 +54,12 @@ func testAccCheckProjectDestroy(t *testing.T) resource.TestCheckFunc {
 			if err != nil {
 				return fmt.Errorf("invalid project ID %q: %w", rs.Primary.ID, err)
 			}
-			_, err = c.API.GetProject(context.Background(), api.GetProjectRequest{ProjectID: uint32(projectID)})
-			if err == nil {
-				return fmt.Errorf("project %s still exists after destroy", rs.Primary.ID)
-			}
-			if !client.IsNotFound(err) {
-				return fmt.Errorf("checking project %s after destroy: %w", rs.Primary.ID, err)
+			err = testutil.CheckGone(context.Background(), "project "+rs.Primary.ID, func(ctx context.Context) error {
+				_, err := c.API.GetProject(ctx, api.GetProjectRequest{ProjectID: uint32(projectID)})
+				return err
+			})
+			if err != nil {
+				return err
 			}
 		}
 		return nil

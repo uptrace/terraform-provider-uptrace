@@ -31,12 +31,12 @@ func testAccCheckChannelDestroy(t *testing.T, resourceType string) resource.Test
 			if err != nil {
 				return fmt.Errorf("invalid project ID %q: %w", rs.Primary.Attributes["project_id"], err)
 			}
-			_, err = c.API.GetNotificationChannel(context.Background(), api.GetNotificationChannelRequest{ProjectID: uint32(projectID), ChannelID: channelID})
-			if err == nil {
-				return fmt.Errorf("notification channel %s still exists after destroy", rs.Primary.ID)
-			}
-			if !client.IsNotFound(err) {
-				return fmt.Errorf("checking notification channel %s after destroy: %w", rs.Primary.ID, err)
+			err = testutil.CheckGone(context.Background(), "notification channel "+rs.Primary.ID, func(ctx context.Context) error {
+				_, err := c.API.GetNotificationChannel(ctx, api.GetNotificationChannelRequest{ProjectID: uint32(projectID), ChannelID: channelID})
+				return err
+			})
+			if err != nil {
+				return err
 			}
 		}
 		return nil

@@ -56,12 +56,12 @@ func testAccCheckTeamDestroy(t *testing.T) resource.TestCheckFunc {
 			if err != nil {
 				return fmt.Errorf("invalid team ID %q: %w", rs.Primary.ID, err)
 			}
-			_, err = c.API.GetTeam(context.Background(), api.GetTeamRequest{OrgID: orgID, TeamID: teamID})
-			if err == nil {
-				return fmt.Errorf("team %d still exists after destroy", teamID)
-			}
-			if !client.IsNotFound(err) {
-				return fmt.Errorf("checking team %d after destroy: %w", teamID, err)
+			err = testutil.CheckGone(context.Background(), fmt.Sprintf("team %d", teamID), func(ctx context.Context) error {
+				_, err := c.API.GetTeam(ctx, api.GetTeamRequest{OrgID: orgID, TeamID: teamID})
+				return err
+			})
+			if err != nil {
+				return err
 			}
 		}
 		return nil

@@ -33,12 +33,12 @@ func testAccCheckMonitorDestroy(t *testing.T, resourceType string) resource.Test
 			if err != nil {
 				return fmt.Errorf("invalid project ID %q: %w", rs.Primary.Attributes["project_id"], err)
 			}
-			_, err = c.API.GetMonitor(context.Background(), api.GetMonitorRequest{ProjectID: uint32(projectID), MonitorID: monitorID})
-			if err == nil {
-				return fmt.Errorf("monitor %s still exists after destroy", rs.Primary.ID)
-			}
-			if !client.IsNotFound(err) {
-				return fmt.Errorf("checking monitor %s after destroy: %w", rs.Primary.ID, err)
+			err = testutil.CheckGone(context.Background(), "monitor "+rs.Primary.ID, func(ctx context.Context) error {
+				_, err := c.API.GetMonitor(ctx, api.GetMonitorRequest{ProjectID: uint32(projectID), MonitorID: monitorID})
+				return err
+			})
+			if err != nil {
+				return err
 			}
 		}
 		return nil

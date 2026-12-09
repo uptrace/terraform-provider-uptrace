@@ -43,12 +43,12 @@ func testAccCheckOrgDestroy(t *testing.T) resource.TestCheckFunc {
 			if err != nil {
 				return fmt.Errorf("invalid org ID %q: %w", rs.Primary.ID, err)
 			}
-			_, err = c.API.GetOrg(context.Background(), api.GetOrgRequest{OrgID: orgID})
-			if err == nil {
-				return fmt.Errorf("org %s still exists after destroy", rs.Primary.ID)
-			}
-			if !client.IsNotFound(err) {
-				return fmt.Errorf("checking org %s after destroy: %w", rs.Primary.ID, err)
+			err = testutil.CheckGone(context.Background(), "org "+rs.Primary.ID, func(ctx context.Context) error {
+				_, err := c.API.GetOrg(ctx, api.GetOrgRequest{OrgID: orgID})
+				return err
+			})
+			if err != nil {
+				return err
 			}
 		}
 		return nil

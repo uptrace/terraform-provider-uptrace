@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
@@ -108,4 +109,48 @@ func accountUser(t *testing.T) api.User {
 		t.Fatal("UPTRACE_TOKEN does not belong to an account with an email address")
 	}
 	return out.User
+}
+
+// CheckGone reports whether get answers 404, polling until it does. A
+// CheckDestroy reads each destroyed resource through it.
+//
+// The server answers some reads from a cache that a PostgreSQL notification
+// resets after the delete commits (ADR-0982 of the app), so a read right after
+// a destroy can still return the deleted row. CheckGone waits up to
+// goneTimeout for the reset. A read that still succeeds then means the delete
+// did not happen, or the server lost the notification; either one fails the
+// test. An error other than a 404 fails it at once.
+func CheckGone(ctx context.Context, what string, get func(context.Context) error) error {
+	return checkGone(ctx, what, get, goneTimeout, goneInterval)
+}
+
+const (
+	goneTimeout  = 10 * time.Second
+	goneInterval = 100 * time.Millisecond
+)
+
+func checkGone(
+	ctx context.Context,
+	what string,
+	get func(context.Context) error,
+	timeout, interval time.Duration,
+) error {
+	deadline := time.Now().Add(timeout)
+	for {
+		err := get(ctx)
+		if client.IsNotFound(err) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("checking %s after destroy: %w", what, err)
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("%s still exists %s after destroy", what, timeout)
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("checking %s after destroy: %w", what, ctx.Err())
+		case <-time.After(interval):
+		}
+	}
 }
