@@ -112,4 +112,14 @@ func TestModifyPlan_validatesOnTheServer(t *testing.T) {
 		require.Contains(t, diags.Errors()[0].Summary(), "refuses this project")
 		require.Contains(t, diags.Errors()[0].Detail(), plancheck.Refusal)
 	})
+
+	t.Run("a field the provider cannot send fails the plan and asks nothing", func(t *testing.T) {
+		srv := &plancheck.Server{Answers: []int{http.StatusOK}, OK: `{"ok": true}`}
+		r := &ProjectResource{client: plancheck.Client(t, srv, true)}
+		plan := projectPlan("project")
+		plan.SpanRetention = types.StringValue("forever")
+		diags := plancheck.ModifyPlan(t, r, nil, plan)
+		require.True(t, diags.HasError())
+		require.Empty(t, srv.Paths())
+	})
 }

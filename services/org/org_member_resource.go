@@ -334,26 +334,26 @@ func setRequest(ctx context.Context, plan *orgMemberModel) (uint64, api.OrgMembe
 }
 
 // ModifyPlan asks the server whether it would set the membership the plan
-// creates or changes, with the body the apply would send (tfutil.CheckOnServer).
-// The server runs the set and rolls it back, so the check meets every rule the
-// set does and mails no one. It implements ADR-1543.
+// creates or changes, with the body the apply would send (setRequest,
+// tfutil.CheckPlanOnServer). A create and an update both set. The server runs
+// the set and rolls it back, so the check meets every rule the set does and
+// mails no one. It implements ADR-1551.
 func (r *OrgMemberResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
-	if !tfutil.ShouldCheckOnServer(r.client, req, resp.Plan) {
-		return
+	set := func(ctx context.Context, plan *orgMemberModel) ([]tfutil.ServerCall, diag.Diagnostics) {
+		orgID, body, diags := setRequest(ctx, plan)
+		if diags.HasError() {
+			return nil, diags
+		}
+		return []tfutil.ServerCall{{What: "org member", Send: func(ctx context.Context) error {
+			_, err := r.client.API.ValidateOrgMemberSet(ctx, api.ValidateOrgMemberSetRequest{OrgID: orgID}, body)
+			return err
+		}}}, diags
 	}
-	var plan orgMemberModel
-	resp.Diagnostics.Append(resp.Plan.Get(ctx, &plan)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	orgID, body, diags := setRequest(ctx, &plan)
-	if diags.HasError() {
-		// The apply reports the configuration it cannot send.
-		return
-	}
-	tfutil.CheckOnServer(ctx, &resp.Diagnostics, "org member", func(ctx context.Context) error {
-		_, err := r.client.API.ValidateOrgMemberSet(ctx, api.ValidateOrgMemberSetRequest{OrgID: orgID}, body)
-		return err
+	tfutil.CheckPlanOnServer(ctx, r.client, req, resp, tfutil.ServerCheck[orgMemberModel]{
+		Create: set,
+		Update: func(ctx context.Context, plan, _ *orgMemberModel) ([]tfutil.ServerCall, diag.Diagnostics) {
+			return set(ctx, plan)
+		},
 	})
 }
 

@@ -1137,21 +1137,6 @@ func (c *Client) ValidateTeamCreate(ctx context.Context, req ValidateTeamCreateR
 	})
 }
 
-// ValidateTeamUpdate calls POST /internal/v1/orgs/{org_id}/teams/{team_id}/validate.
-//
-// Answer whether updating the team with this body would succeed, or the 400 the update
-// would answer, and store nothing. It takes the update's permission.
-func (c *Client) ValidateTeamUpdate(ctx context.Context, req ValidateTeamUpdateRequest, body ValidateTeamUpdateBody) (*ValidateTeamUpdateResponse, error) {
-	return do[ValidateTeamUpdateResponse](ctx, c.rt, call{
-		Method:      http.MethodPost,
-		Path:        "/internal/v1/orgs/{org_id}/teams/{team_id}/validate",
-		Params:      req,
-		Body:        body,
-		ContentType: "application/json",
-		Accept:      "application/json",
-	})
-}
-
 // ValidateThresholdMonitorCreate calls POST /internal/v1/monitors/{project_id}/validate/threshold.
 //
 // Answer what creating a threshold monitor with this body would store, or the 400 the

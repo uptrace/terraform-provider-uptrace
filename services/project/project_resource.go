@@ -147,76 +147,79 @@ func (r *ProjectResource) Configure(_ context.Context, req resource.ConfigureReq
 
 // ModifyPlan asks the server whether it would save the project the plan
 // creates or changes, with the body the apply's create or update would send
-// (tfutil.CheckOnServer), and then whether it would take the time ranges the
-// apply patches after it. A new project has no ID yet, so its patch is asked
-// of the org. It implements ADR-1543.
+// (tfutil.CheckPlanOnServer), and then whether it would take the time ranges
+// the apply patches after it. A new project has no ID yet, so its patch is
+// asked of the org. It implements ADR-1551.
 func (r *ProjectResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
-	if !tfutil.ShouldCheckOnServer(r.client, req, resp.Plan) {
-		return
-	}
-	var plan projectModel
-	resp.Diagnostics.Append(resp.Plan.Get(ctx, &plan)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	fields, err := projectRequestFields(&plan)
-	if err != nil {
-		// The apply reports the configuration it cannot send.
-		return
-	}
-	patch, err := viewSettingsRequest(&plan)
-	if err != nil {
-		return
-	}
-
-	create := tfutil.PlansCreate(ctx, req, resp.Plan, &resp.Diagnostics, path.Root("org_id"))
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	if create {
-		orgID, err := strconv.ParseUint(plan.OrgID.ValueString(), 10, 64)
-		if err != nil {
-			resp.Diagnostics.AddError("invalid org_id", err.Error())
-			return
-		}
-		tfutil.CheckOnServer(ctx, &resp.Diagnostics, "project", func(ctx context.Context) error {
-			_, err := r.client.API.ValidateProjectCreate(ctx, api.ValidateProjectCreateRequest{OrgID: orgID}, fields)
-			return err
-		})
-		if patch == nil || resp.Diagnostics.HasError() {
-			return
-		}
-		tfutil.CheckOnServer(ctx, &resp.Diagnostics, "project", func(ctx context.Context) error {
-			_, err := r.client.API.ValidateProjectNewPatch(ctx, api.ValidateProjectNewPatchRequest{OrgID: orgID}, *patch)
-			return err
-		})
-		return
-	}
-
-	var state projectModel
-	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	projectID, err := strconv.ParseUint(state.ID.ValueString(), 10, 32)
-	if err != nil {
-		resp.Diagnostics.AddError("invalid project ID", err.Error())
-		return
-	}
-	tfutil.CheckOnServer(ctx, &resp.Diagnostics, "project", func(ctx context.Context) error {
-		_, err := r.client.API.ValidateProjectUpdate(ctx,
-			api.ValidateProjectUpdateRequest{ProjectID: uint32(projectID)},
-			api.ProjectUpdateRequest{ProjectCreateRequest: fields})
-		return err
+	tfutil.CheckPlanOnServer(ctx, r.client, req, resp, tfutil.ServerCheck[projectModel]{
+		ForcesNew: []path.Path{path.Root("org_id")},
+		Create: func(_ context.Context, plan *projectModel) ([]tfutil.ServerCall, diag.Diagnostics) {
+			fields, patch, diags := projectRequests(plan)
+			if diags.HasError() {
+				return nil, diags
+			}
+			orgID, err := strconv.ParseUint(plan.OrgID.ValueString(), 10, 64)
+			if err != nil {
+				diags.AddError("invalid org_id", err.Error())
+				return nil, diags
+			}
+			calls := []tfutil.ServerCall{{What: "project", Send: func(ctx context.Context) error {
+				_, err := r.client.API.ValidateProjectCreate(ctx, api.ValidateProjectCreateRequest{OrgID: orgID}, fields)
+				return err
+			}}}
+			if patch != nil {
+				calls = append(calls, tfutil.ServerCall{What: "project", Send: func(ctx context.Context) error {
+					_, err := r.client.API.ValidateProjectNewPatch(ctx, api.ValidateProjectNewPatchRequest{OrgID: orgID}, *patch)
+					return err
+				}})
+			}
+			return calls, diags
+		},
+		Update: func(_ context.Context, plan, state *projectModel) ([]tfutil.ServerCall, diag.Diagnostics) {
+			fields, patch, diags := projectRequests(plan)
+			if diags.HasError() {
+				return nil, diags
+			}
+			projectID, err := strconv.ParseUint(state.ID.ValueString(), 10, 32)
+			if err != nil {
+				diags.AddError("invalid project ID", err.Error())
+				return nil, diags
+			}
+			calls := []tfutil.ServerCall{{What: "project", Send: func(ctx context.Context) error {
+				_, err := r.client.API.ValidateProjectUpdate(ctx,
+					api.ValidateProjectUpdateRequest{ProjectID: uint32(projectID)},
+					api.ProjectUpdateRequest{ProjectCreateRequest: fields})
+				return err
+			}}}
+			if patch != nil {
+				calls = append(calls, tfutil.ServerCall{What: "project", Send: func(ctx context.Context) error {
+					_, err := r.client.API.ValidateProjectPatch(ctx,
+						api.ValidateProjectPatchRequest{ProjectID: uint32(projectID)}, *patch)
+					return err
+				}})
+			}
+			return calls, diags
+		},
 	})
-	if patch == nil || resp.Diagnostics.HasError() {
-		return
+}
+
+// projectRequests are the bodies the apply sends for plan: the create's or the
+// update's fields, and the time ranges it patches after them, nil when the
+// configuration sets none. A configuration the provider cannot send fails the
+// plan, as it would fail the apply (Create, patchViewSettings).
+func projectRequests(plan *projectModel) (api.ProjectCreateRequest, *api.ProjectViewSettingsRequest, diag.Diagnostics) {
+	var diags diag.Diagnostics
+	fields, err := projectRequestFields(plan)
+	if err != nil {
+		diags.AddError("invalid project configuration", err.Error())
+		return fields, nil, diags
 	}
-	tfutil.CheckOnServer(ctx, &resp.Diagnostics, "project", func(ctx context.Context) error {
-		_, err := r.client.API.ValidateProjectPatch(ctx,
-			api.ValidateProjectPatchRequest{ProjectID: uint32(projectID)}, *patch)
-		return err
-	})
+	patch, err := viewSettingsRequest(plan)
+	if err != nil {
+		diags.AddError("invalid project configuration", err.Error())
+		return fields, nil, diags
+	}
+	return fields, patch, diags
 }
 
 func (r *ProjectResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {

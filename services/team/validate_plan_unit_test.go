@@ -24,12 +24,9 @@ func storedTeam() *teamModel {
 }
 
 // TestModifyPlan_validatesOnTheServer pins how a plan asks the server about a
-// team it creates or changes.
+// team it creates, and that a change asks nothing.
 func TestModifyPlan_validatesOnTheServer(t *testing.T) {
-	const (
-		createPath = "POST /internal/v1/orgs/3/teams/validate"
-		updatePath = "POST /internal/v1/orgs/3/teams/5/validate"
-	)
+	const createPath = "POST /internal/v1/orgs/3/teams/validate"
 	run := func(t *testing.T, srv *plancheck.Server, state, plan *teamModel) []string {
 		r := &TeamResource{client: plancheck.Client(t, srv, true)}
 		var st any
@@ -48,10 +45,12 @@ func TestModifyPlan_validatesOnTheServer(t *testing.T) {
 		require.Equal(t, []string{createPath}, run(t, okServer(), nil, teamPlan("team")))
 	})
 
-	t.Run("a change asks the update's route", func(t *testing.T) {
+	// The server's update refuses nothing but a body that does not decode, so it
+	// has no validate route.
+	t.Run("a change asks nothing", func(t *testing.T) {
 		renamed := storedTeam()
 		renamed.Name = types.StringValue("renamed")
-		require.Equal(t, []string{updatePath}, run(t, okServer(), storedTeam(), renamed))
+		require.Empty(t, run(t, okServer(), storedTeam(), renamed))
 	})
 
 	// A changed org_id replaces the team (RequiresReplace): the old team is not

@@ -67,6 +67,14 @@ func TestOrgMemberModifyPlan_validatesOnTheServer(t *testing.T) {
 		_, failed := run(t, &plancheck.Server{Answers: []int{http.StatusBadRequest}}, nil, memberPlan("member"))
 		require.True(t, failed)
 	})
+
+	t.Run("an org_id the provider cannot send fails the plan and asks nothing", func(t *testing.T) {
+		plan := memberPlan("member")
+		plan.OrgID = types.StringValue("abc")
+		paths, failed := run(t, okServer(), nil, plan)
+		require.True(t, failed)
+		require.Empty(t, paths)
+	})
 }
 
 func storedOrgUser(role string) *orgUserModel {
@@ -103,5 +111,14 @@ func TestOrgUserModifyPlan_validatesTheRole(t *testing.T) {
 		srv := &plancheck.Server{Answers: []int{http.StatusConflict}}
 		_, failed := run(t, srv, storedOrgUser("owner"), storedOrgUser("member"))
 		require.True(t, failed)
+	})
+
+	t.Run("an org_id the provider cannot send fails the plan and asks nothing", func(t *testing.T) {
+		state, plan := storedOrgUser("member"), storedOrgUser("admin")
+		state.OrgID, plan.OrgID = types.StringValue("abc"), types.StringValue("abc")
+		srv := &plancheck.Server{Answers: []int{http.StatusOK}, OK: `{"ok": true}`}
+		paths, failed := run(t, srv, state, plan)
+		require.True(t, failed)
+		require.Empty(t, paths)
 	})
 }

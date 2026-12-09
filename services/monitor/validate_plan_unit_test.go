@@ -73,7 +73,7 @@ func storedThreshold(t *testing.T) *monitorModel {
 }
 
 // TestModifyPlan_validatesOnTheServer pins how a plan asks the server about a
-// monitor it creates or changes (validateOnServer).
+// monitor it creates or changes (serverCheck).
 func TestModifyPlan_validatesOnTheServer(t *testing.T) {
 	const (
 		createPath = "POST /internal/v1/monitors/21/validate/threshold"

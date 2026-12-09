@@ -920,21 +920,6 @@ type ValidateTeamCreateRequest struct {
 // ValidateTeamCreateResponse is what ValidateTeamCreate answers with.
 type ValidateTeamCreateResponse = OkResponse
 
-// ValidateTeamUpdateBody is the body ValidateTeamUpdate takes.
-type ValidateTeamUpdateBody = TeamUpdateRequest
-
-// ValidateTeamUpdateRequest holds the parameters ValidateTeamUpdate takes.
-type ValidateTeamUpdateRequest struct {
-	// Organization ID.
-	OrgID uint64 `path:"org_id"`
-
-	// Team ID.
-	TeamID uint64 `path:"team_id"`
-}
-
-// ValidateTeamUpdateResponse is what ValidateTeamUpdate answers with.
-type ValidateTeamUpdateResponse = OkResponse
-
 // ValidateThresholdMonitorCreateBody is the body ValidateThresholdMonitorCreate takes.
 type ValidateThresholdMonitorCreateBody = ThresholdMonitorRequest
 

@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -133,58 +134,49 @@ func (r *TeamResource) Configure(_ context.Context, req resource.ConfigureReques
 	r.client = tfutil.FromProviderData[client.Client](req.ProviderData, &resp.Diagnostics)
 }
 
-// ModifyPlan asks the server whether it would save the team the plan creates
-// or changes (tfutil.CheckOnServer): a create meets the name rule and the
-// org's team limit. It implements ADR-1543.
+// ModifyPlan asks the server whether it would create the team the plan
+// creates (tfutil.CheckPlanOnServer): a create meets the name rule and the
+// org's team limit. An update asks nothing: the server's update refuses
+// nothing but a body that does not decode. It implements ADR-1551.
 func (r *TeamResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
-	if !tfutil.ShouldCheckOnServer(r.client, req, resp.Plan) {
-		return
-	}
-	var plan teamModel
-	resp.Diagnostics.Append(resp.Plan.Get(ctx, &plan)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	orgID, err := strconv.ParseUint(plan.OrgID.ValueString(), 10, 64)
-	if err != nil {
-		resp.Diagnostics.AddError("invalid org_id", err.Error())
-		return
-	}
-	var level *api.PermLevel
-	if !plan.PermLevel.IsNull() && !plan.PermLevel.IsUnknown() {
-		p := api.PermLevel(plan.PermLevel.ValueString())
-		level = &p
-	}
-
-	create := tfutil.PlansCreate(ctx, req, resp.Plan, &resp.Diagnostics, path.Root("org_id"))
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	if create {
-		tfutil.CheckOnServer(ctx, &resp.Diagnostics, "team", func(ctx context.Context) error {
-			_, err := r.client.API.ValidateTeamCreate(ctx, api.ValidateTeamCreateRequest{OrgID: orgID},
-				api.TeamCreateRequest{Name: plan.Name.ValueString(), PermLevel: level})
-			return err
-		})
-		return
-	}
-
-	var state teamModel
-	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	teamID, err := strconv.ParseUint(state.ID.ValueString(), 10, 64)
-	if err != nil {
-		resp.Diagnostics.AddError("invalid team ID", err.Error())
-		return
-	}
-	name := plan.Name.ValueString()
-	tfutil.CheckOnServer(ctx, &resp.Diagnostics, "team", func(ctx context.Context) error {
-		_, err := r.client.API.ValidateTeamUpdate(ctx, api.ValidateTeamUpdateRequest{OrgID: orgID, TeamID: teamID},
-			api.TeamUpdateRequest{Name: &name, PermLevel: level})
-		return err
+	tfutil.CheckPlanOnServer(ctx, r.client, req, resp, tfutil.ServerCheck[teamModel]{
+		ForcesNew: []path.Path{path.Root("org_id")},
+		Create: func(_ context.Context, plan *teamModel) ([]tfutil.ServerCall, diag.Diagnostics) {
+			var diags diag.Diagnostics
+			orgID, err := strconv.ParseUint(plan.OrgID.ValueString(), 10, 64)
+			if err != nil {
+				diags.AddError("invalid org_id", err.Error())
+				return nil, diags
+			}
+			return []tfutil.ServerCall{{What: "team", Send: func(ctx context.Context) error {
+				_, err := r.client.API.ValidateTeamCreate(ctx, api.ValidateTeamCreateRequest{OrgID: orgID},
+					teamCreateRequest(plan))
+				return err
+			}}}, diags
+		},
 	})
+}
+
+// teamCreateRequest is the body Create sends for plan, and ModifyPlan asks the
+// create's validate route with.
+func teamCreateRequest(plan *teamModel) api.TeamCreateRequest {
+	return api.TeamCreateRequest{Name: plan.Name.ValueString(), PermLevel: teamPermLevel(plan)}
+}
+
+// teamUpdateRequest is the body Update sends for plan.
+func teamUpdateRequest(plan *teamModel) api.TeamUpdateRequest {
+	name := plan.Name.ValueString()
+	return api.TeamUpdateRequest{Name: &name, PermLevel: teamPermLevel(plan)}
+}
+
+// teamPermLevel is the configured perm_level, or nil when the configuration
+// leaves it to the server.
+func teamPermLevel(plan *teamModel) *api.PermLevel {
+	if plan.PermLevel.IsNull() || plan.PermLevel.IsUnknown() {
+		return nil
+	}
+	level := api.PermLevel(plan.PermLevel.ValueString())
+	return &level
 }
 
 func (r *TeamResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -205,15 +197,7 @@ func (r *TeamResource) Create(ctx context.Context, req resource.CreateRequest, r
 		"name":   plan.Name.ValueString(),
 	})
 
-	body := &api.TeamCreateRequest{
-		Name: plan.Name.ValueString(),
-	}
-	if !plan.PermLevel.IsNull() && !plan.PermLevel.IsUnknown() {
-		p := api.PermLevel(plan.PermLevel.ValueString())
-		body.PermLevel = &p
-	}
-
-	out, err := r.client.API.CreateTeam(ctx, api.CreateTeamRequest{OrgID: orgID}, *body)
+	out, err := r.client.API.CreateTeam(ctx, api.CreateTeamRequest{OrgID: orgID}, teamCreateRequest(&plan))
 	if err != nil {
 		tfutil.AddAPIError(&resp.Diagnostics, "create team failed", err)
 		return
@@ -275,14 +259,7 @@ func (r *TeamResource) Update(ctx context.Context, req resource.UpdateRequest, r
 
 	tflog.Info(ctx, "updating team", map[string]any{"id": plan.ID.ValueString()})
 
-	name := plan.Name.ValueString()
-	body := &api.TeamUpdateRequest{Name: &name}
-	if !plan.PermLevel.IsNull() && !plan.PermLevel.IsUnknown() {
-		p := api.PermLevel(plan.PermLevel.ValueString())
-		body.PermLevel = &p
-	}
-
-	out, err := r.client.API.UpdateTeam(ctx, api.UpdateTeamRequest{OrgID: orgID, TeamID: teamID}, *body)
+	out, err := r.client.API.UpdateTeam(ctx, api.UpdateTeamRequest{OrgID: orgID, TeamID: teamID}, teamUpdateRequest(&plan))
 	if err != nil {
 		tfutil.AddAPIError(&resp.Diagnostics, "update team failed", err)
 		return

@@ -1,6 +1,6 @@
 // Package plancheck drives a resource's ModifyPlan against a fake server, for
-// the unit tests of the plan-time server check (tfutil.CheckOnServer). It is
-// its own package because testutil imports the provider, and with it every
+// the unit tests of the plan-time server check (tfutil.CheckPlanOnServer). It
+// is its own package because testutil imports the provider, and with it every
 // resource package, which a unit test inside one of them cannot import.
 package plancheck
 

@@ -52,7 +52,7 @@ type kind struct {
 	update func(ctx context.Context, c *client.Client, projectID uint32, monitorID uint64, body []byte) (*api.MonitorSummaryResponse, error)
 	// validate sends body on the type's validate route, which answers what a
 	// create (monitorID 0) or an update would store, or its refusal, and stores
-	// nothing. ModifyPlan asks it (validateOnServer).
+	// nothing. ModifyPlan asks it (serverCheck).
 	validate func(ctx context.Context, c *client.Client, projectID uint32, monitorID uint64, body []byte) (*api.MonitorSummaryResponse, error)
 }
 
@@ -377,7 +377,7 @@ func (r *monitorResource) validateRepeatInterval(ctx context.Context, req resour
 // (planWindowRule), so the comparison with the state reads that rule.
 //
 // Last, it asks the server whether it would save a monitor the plan creates or
-// changes (validateOnServer).
+// changes (serverCheck).
 func (r *monitorResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if req.Plan.Raw.IsNull() {
 		return
@@ -389,11 +389,11 @@ func (r *monitorResource) ModifyPlan(ctx context.Context, req resource.ModifyPla
 	}
 	if !req.State.Raw.IsNull() {
 		r.planStatus(ctx, req, resp)
-		if resp.Diagnostics.HasError() || resp.Plan.Raw.Equal(req.State.Raw) {
+		if resp.Diagnostics.HasError() {
 			return
 		}
 	}
-	r.validateOnServer(ctx, req, resp)
+	tfutil.CheckPlanOnServer(ctx, r.client, req, resp, r.serverCheck())
 }
 
 // planStatus plans the stored status for an update that changes nothing else,
@@ -414,54 +414,41 @@ func (r *monitorResource) planStatus(ctx context.Context, req resource.ModifyPla
 	}
 }
 
-// validateOnServer asks the kind's validate route about the monitor the plan
-// creates or changes (tfutil.CheckOnServer). ModifyPlan calls it only for a
-// create or a real change; tfutil.ShouldCheckOnServer says when it asks.
-//
-// It implements ADR-1543.
-func (r *monitorResource) validateOnServer(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
-	if !tfutil.ShouldCheckOnServer(r.client, req, resp.Plan) {
-		return
-	}
-	var plan monitorModel
-	resp.Diagnostics.Append(resp.Plan.Get(ctx, &plan)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	projectID, ok := parseProjectID(plan.ProjectID, &resp.Diagnostics)
-	if !ok {
-		return
-	}
-	// A create, a replacement included (tfutil.PlansCreate), asks the create's
-	// route with monitor ID 0, and no tags were managed before. An update sends
-	// what Update would send.
-	create := tfutil.PlansCreate(ctx, req, resp.Plan, &resp.Diagnostics, path.Root("project_id"))
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	var monitorID uint64
-	priorTags := types.SetNull(types.StringType)
-	if !create {
-		var state monitorModel
-		resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
-		if resp.Diagnostics.HasError() {
-			return
+// serverCheck asks the kind's validate route about the monitor the plan
+// creates or changes, with the body the apply would send (requestBody). A
+// create, a replacement included, asks with monitor ID 0, and no tags were
+// managed before. It implements ADR-1551.
+func (r *monitorResource) serverCheck() tfutil.ServerCheck[monitorModel] {
+	call := func(ctx context.Context, plan *monitorModel, monitorID uint64, priorTags types.Set) ([]tfutil.ServerCall, diag.Diagnostics) {
+		var diags diag.Diagnostics
+		projectID, ok := parseProjectID(plan.ProjectID, &diags)
+		if !ok {
+			return nil, diags
 		}
-		if monitorID, ok = parseMonitorID(state.ID, &resp.Diagnostics); !ok {
-			return
+		body, d := r.requestBody(ctx, plan, priorTags)
+		diags.Append(d...)
+		if diags.HasError() {
+			return nil, diags
 		}
-		priorTags = state.Tags
+		return []tfutil.ServerCall{{What: r.kind.name + " monitor", Send: func(ctx context.Context) error {
+			_, err := r.kind.validate(ctx, r.client, projectID, monitorID, body)
+			return err
+		}}}, diags
 	}
-	body, diags := r.requestBody(ctx, &plan, priorTags)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
+	return tfutil.ServerCheck[monitorModel]{
+		ForcesNew: []path.Path{path.Root("project_id")},
+		Create: func(ctx context.Context, plan *monitorModel) ([]tfutil.ServerCall, diag.Diagnostics) {
+			return call(ctx, plan, 0, types.SetNull(types.StringType))
+		},
+		Update: func(ctx context.Context, plan, state *monitorModel) ([]tfutil.ServerCall, diag.Diagnostics) {
+			var diags diag.Diagnostics
+			monitorID, ok := parseMonitorID(state.ID, &diags)
+			if !ok {
+				return nil, diags
+			}
+			return call(ctx, plan, monitorID, state.Tags)
+		},
 	}
-
-	tfutil.CheckOnServer(ctx, &resp.Diagnostics, r.kind.name+" monitor", func(ctx context.Context) error {
-		_, err := r.kind.validate(ctx, r.client, projectID, monitorID, body)
-		return err
-	})
 }
 
 // planWindowRule plans window_rule = at_least for a configuration that sets a

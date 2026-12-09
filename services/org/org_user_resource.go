@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -141,33 +142,50 @@ func (r *OrgUserResource) ModifyPlan(
 				orgUserCreateRemoved)
 		return
 	}
-	r.validateRole(ctx, req, resp, &plan, &state)
+	tfutil.CheckPlanOnServer(ctx, r.client, req, resp, tfutil.ServerCheck[orgUserModel]{
+		Update: r.checkRole,
+	})
 }
 
-// validateRole asks the server whether it would set the role the plan
-// changes, with the body Update would send (tfutil.CheckOnServer). The server
-// runs the change and rolls it back, so the check meets the last-owner and
-// break-glass rules under the change's own locks. It implements ADR-1543.
-func (r *OrgUserResource) validateRole(
-	ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse, plan, state *orgUserModel,
-) {
-	if !tfutil.ShouldCheckOnServer(r.client, req, req.Plan) || plan.Role.Equal(state.Role) {
-		return
+// checkRole asks the server whether it would set the role the plan changes,
+// with the body Update would send. The server runs the change and rolls it
+// back, so the check meets the last-owner and break-glass rules under the
+// change's own locks. A plan that keeps the role asks nothing. It implements
+// ADR-1551.
+func (r *OrgUserResource) checkRole(_ context.Context, plan, state *orgUserModel) ([]tfutil.ServerCall, diag.Diagnostics) {
+	if plan.Role.Equal(state.Role) {
+		return nil, nil
 	}
+	orgID, orgUserID, diags := roleIDs(plan, state)
+	if diags.HasError() {
+		return nil, diags
+	}
+	return []tfutil.ServerCall{{What: "org user role", Send: func(ctx context.Context) error {
+		_, err := r.client.API.ValidateOrgUserRoleUpdate(ctx,
+			api.ValidateOrgUserRoleUpdateRequest{OrgID: orgID, OrgUserID: orgUserID}, roleRequest(plan))
+		return err
+	}}}, diags
+}
+
+// roleIDs are the org and the membership a role change of state to plan
+// names, as Update sends them and ModifyPlan asks their validate route.
+func roleIDs(plan, state *orgUserModel) (orgID, orgUserID uint64, diags diag.Diagnostics) {
 	orgID, err := strconv.ParseUint(plan.OrgID.ValueString(), 10, 64)
 	if err != nil {
-		return
+		diags.AddError("invalid org_id", err.Error())
+		return 0, 0, diags
 	}
-	orgUserID, err := strconv.ParseUint(state.ID.ValueString(), 10, 64)
+	orgUserID, err = strconv.ParseUint(state.ID.ValueString(), 10, 64)
 	if err != nil {
-		return
+		diags.AddError("invalid id", err.Error())
+		return 0, 0, diags
 	}
-	tfutil.CheckOnServer(ctx, &resp.Diagnostics, "org user role", func(ctx context.Context) error {
-		_, err := r.client.API.ValidateOrgUserRoleUpdate(ctx,
-			api.ValidateOrgUserRoleUpdateRequest{OrgID: orgID, OrgUserID: orgUserID},
-			api.OrgUserRoleUpdateRequest{Role: api.UserRole(plan.Role.ValueString())})
-		return err
-	})
+	return orgID, orgUserID, diags
+}
+
+// roleRequest is the body of a role change to plan.
+func roleRequest(plan *orgUserModel) api.OrgUserRoleUpdateRequest {
+	return api.OrgUserRoleUpdateRequest{Role: api.UserRole(plan.Role.ValueString())}
 }
 
 // Create refuses, as ModifyPlan does at plan time: the server operation is
@@ -218,14 +236,9 @@ func (r *OrgUserResource) Update(ctx context.Context, req resource.UpdateRequest
 		return
 	}
 
-	orgID, err := strconv.ParseUint(plan.OrgID.ValueString(), 10, 64)
-	if err != nil {
-		resp.Diagnostics.AddError("invalid org_id", err.Error())
-		return
-	}
-	orgUserID, err := strconv.ParseUint(state.ID.ValueString(), 10, 64)
-	if err != nil {
-		resp.Diagnostics.AddError("invalid id", err.Error())
+	orgID, orgUserID, diags := roleIDs(&plan, &state)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
 		return
 	}
 
@@ -234,9 +247,7 @@ func (r *OrgUserResource) Update(ctx context.Context, req resource.UpdateRequest
 		"role":        plan.Role.ValueString(),
 	})
 
-	out, err := r.client.API.UpdateOrgUserRole(ctx, api.UpdateOrgUserRoleRequest{OrgID: orgID, OrgUserID: orgUserID}, api.OrgUserRoleUpdateRequest{
-		Role: api.UserRole(plan.Role.ValueString()),
-	})
+	out, err := r.client.API.UpdateOrgUserRole(ctx, api.UpdateOrgUserRoleRequest{OrgID: orgID, OrgUserID: orgUserID}, roleRequest(&plan))
 	if err != nil {
 		tfutil.AddAPIError(&resp.Diagnostics, "update org_user role failed", err)
 		return

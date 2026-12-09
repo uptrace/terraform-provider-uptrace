@@ -203,60 +203,55 @@ func channelUpdate[M any](ctx context.Context, c *client.Client, plan *M, h chan
 }
 
 // channelModifyPlan asks the server's validate route about a channel the plan
-// creates or changes, with the body the apply would send. A refusal fails the
-// plan (tfutil.CheckOnServer). The route sends no test message, so an address
+// creates or changes, with the body the apply would send (buildAPI). A create,
+// a replacement included, asks the create's route. A refusal fails the plan
+// (tfutil.CheckPlanOnServer). The route sends no test message, so an address
 // or a token the vendor refuses is still refused only by the apply. It
-// implements ADR-1543.
+// implements ADR-1551.
 func channelModifyPlan[M any](
 	ctx context.Context, c *client.Client, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse, h channelCRUD[M],
 ) {
-	if !tfutil.ShouldCheckOnServer(c, req, resp.Plan) {
-		return
-	}
-	plan := new(M)
-	resp.Diagnostics.Append(resp.Plan.Get(ctx, plan)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	projectID, err := strconv.ParseUint(h.ProjectID(plan).ValueString(), 10, 32)
-	if err != nil {
-		resp.Diagnostics.AddError("invalid project_id", err.Error())
-		return
-	}
-	// A create, a replacement included (tfutil.PlansCreate), asks the create's
-	// route with channel ID 0.
-	create := tfutil.PlansCreate(ctx, req, resp.Plan, &resp.Diagnostics, path.Root("project_id"))
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	var channelID uint64
-	if !create {
-		state := new(M)
-		resp.Diagnostics.Append(req.State.Get(ctx, state)...)
-		if resp.Diagnostics.HasError() {
-			return
-		}
-		if channelID, err = strconv.ParseUint(h.ID(state).ValueString(), 10, 64); err != nil {
-			resp.Diagnostics.AddError("invalid channel ID", err.Error())
-			return
-		}
-	}
-	body, d := buildAPI(ctx, h, plan)
-	resp.Diagnostics.Append(d...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
 	what := strings.ReplaceAll(h.TypeName, "_", " ")
-	tfutil.CheckOnServer(ctx, &resp.Diagnostics, what, func(ctx context.Context) error {
-		if channelID == 0 {
-			_, err := c.API.ValidateNotificationChannelCreate(ctx,
-				api.ValidateNotificationChannelCreateRequest{ProjectID: uint32(projectID)}, *body)
-			return err
+	request := func(ctx context.Context, plan *M) (uint32, *api.NotificationChannelRequest, diag.Diagnostics) {
+		var diags diag.Diagnostics
+		projectID, err := strconv.ParseUint(h.ProjectID(plan).ValueString(), 10, 32)
+		if err != nil {
+			diags.AddError("invalid project_id", err.Error())
+			return 0, nil, diags
 		}
-		_, err := c.API.ValidateNotificationChannelUpdate(ctx,
-			api.ValidateNotificationChannelUpdateRequest{ProjectID: uint32(projectID), ChannelID: channelID}, *body)
-		return err
+		body, d := buildAPI(ctx, h, plan)
+		diags.Append(d...)
+		return uint32(projectID), body, diags
+	}
+	tfutil.CheckPlanOnServer(ctx, c, req, resp, tfutil.ServerCheck[M]{
+		ForcesNew: []path.Path{path.Root("project_id")},
+		Create: func(ctx context.Context, plan *M) ([]tfutil.ServerCall, diag.Diagnostics) {
+			projectID, body, diags := request(ctx, plan)
+			if diags.HasError() {
+				return nil, diags
+			}
+			return []tfutil.ServerCall{{What: what, Send: func(ctx context.Context) error {
+				_, err := c.API.ValidateNotificationChannelCreate(ctx,
+					api.ValidateNotificationChannelCreateRequest{ProjectID: projectID}, *body)
+				return err
+			}}}, diags
+		},
+		Update: func(ctx context.Context, plan, state *M) ([]tfutil.ServerCall, diag.Diagnostics) {
+			projectID, body, diags := request(ctx, plan)
+			if diags.HasError() {
+				return nil, diags
+			}
+			channelID, err := strconv.ParseUint(h.ID(state).ValueString(), 10, 64)
+			if err != nil {
+				diags.AddError("invalid channel ID", err.Error())
+				return nil, diags
+			}
+			return []tfutil.ServerCall{{What: what, Send: func(ctx context.Context) error {
+				_, err := c.API.ValidateNotificationChannelUpdate(ctx,
+					api.ValidateNotificationChannelUpdateRequest{ProjectID: projectID, ChannelID: channelID}, *body)
+				return err
+			}}}, diags
+		},
 	})
 }
 
