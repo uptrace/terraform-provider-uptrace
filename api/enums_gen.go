@@ -531,8 +531,11 @@ const (
 	ErrorCodeMCPDisabled ErrorCode = "mcp_disabled"
 
 	// The credential is valid but its scope does not cover the request: an OAuth grant reaches
-	// only project data, and changes it only under mcp:write. RFC 6750 section 3.1 names the
-	// same condition the same way, which is what an OAuth client expects.
+	// only project data, and changes it only under mcp:write. An API token of the view level
+	// changes nothing, a token that lists projects reaches no other project and no
+	// organization-scoped route, and a token of less than full scope changes nothing of the
+	// account. RFC 6750 section 3.1 names the same condition the same way, which is what an
+	// OAuth client expects.
 	ErrorCodeInsufficientScope ErrorCode = "insufficient_scope"
 
 	// The action needs a login with the account's own credentials, a password or a GitHub or
