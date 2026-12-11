@@ -715,8 +715,10 @@ func (c *Client) UpdateSLOMonitor(ctx context.Context, req UpdateSLOMonitorReque
 
 // UpdateTeam calls PUT /internal/v1/orgs/{org_id}/teams/{team_id}.
 //
-// Update a team's name and permission level. Requires org admin. Omitting or sending an
-// empty `name` or `permLevel` preserves the existing value for that field.
+// Update a team's name and permission level. Requires org admin. Omitting `name`, or
+// sending one that is empty after trimming, preserves the existing name. Omitting
+// `permLevel` keeps the stored level; an empty one answers 400, as each value that is not a
+// level does.
 func (c *Client) UpdateTeam(ctx context.Context, req UpdateTeamRequest, body UpdateTeamBody) (*UpdateTeamResponse, error) {
 	return do[UpdateTeamResponse](ctx, c.rt, call{
 		Method:      http.MethodPut,
