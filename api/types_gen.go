@@ -1654,6 +1654,12 @@ type Project struct {
 	// stored override that is not in force can be explained rather than shown as if it were.
 	// Present only where the retention field is.
 	RetentionOverridesActive bool `json:"retentionOverridesActive"`
+
+	// Until when the telemetry that the overrides above kept is not deleted, in epoch
+	// milliseconds, after the license of the deployment stopped granting custom retention. The
+	// retention field already states the default, which bounds every query. Zero when no such
+	// grace holds.
+	RetentionGraceUntil float64 `json:"retentionGraceUntil"`
 }
 
 // A project's own settings, as the create and the update both write them. The per-signal
