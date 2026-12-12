@@ -194,6 +194,17 @@ func deleteProjectOutOfBand(t *testing.T, projectID string) {
 	if err != nil && !client.IsNotFound(err) {
 		t.Fatalf("delete project %d out-of-band: %v", id, err)
 	}
+	// The server drops its cached project on the delete's PostgreSQL
+	// notification, after the delete answers: until then a read returns the
+	// deleted project, and the next step's refresh would find nothing to
+	// recreate.
+	err = testutil.CheckGone(context.Background(), "project "+projectID, func(ctx context.Context) error {
+		_, err := c.API.GetProject(ctx, api.GetProjectRequest{ProjectID: uint32(id)})
+		return err
+	})
+	if err != nil {
+		t.Fatalf("project %d deleted out-of-band: %v", id, err)
+	}
 }
 
 // TestAccProject_refusedAtPlan pins the plan-time check against the server's

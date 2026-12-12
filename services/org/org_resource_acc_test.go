@@ -144,6 +144,16 @@ func deleteOrgOutOfBand(t *testing.T, orgID string) {
 	if err != nil && !client.IsNotFound(err) {
 		t.Fatalf("delete org %d out-of-band: %v", id, err)
 	}
+	// The server drops its cached org on the delete's PostgreSQL notification,
+	// after the delete answers: until then a read returns the deleted org, and
+	// the next step's refresh would find nothing to recreate.
+	err = testutil.CheckGone(context.Background(), "org "+orgID, func(ctx context.Context) error {
+		_, err := c.API.GetOrg(ctx, api.GetOrgRequest{OrgID: id})
+		return err
+	})
+	if err != nil {
+		t.Fatalf("org %d deleted out-of-band: %v", id, err)
+	}
 }
 
 func TestAccOrg_withBudget(t *testing.T) {

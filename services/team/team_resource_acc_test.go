@@ -181,6 +181,16 @@ func deleteTeamOutOfBand(t *testing.T, orgIDStr, teamIDStr string) {
 	if err != nil && !client.IsNotFound(err) {
 		t.Fatalf("delete team %d out-of-band: %v", teamID, err)
 	}
+	// The server drops its cached team on the delete's PostgreSQL
+	// notification, after the delete answers: until then a read returns the
+	// deleted team, and the next step's refresh would find nothing to recreate.
+	err = testutil.CheckGone(context.Background(), fmt.Sprintf("team %d", teamID), func(ctx context.Context) error {
+		_, err := c.API.GetTeam(ctx, api.GetTeamRequest{OrgID: orgID, TeamID: teamID})
+		return err
+	})
+	if err != nil {
+		t.Fatalf("team %d deleted out-of-band: %v", teamID, err)
+	}
 }
 
 func importStateIDFunc(resourceAddr string) resource.ImportStateIdFunc {
