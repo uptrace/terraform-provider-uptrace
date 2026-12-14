@@ -608,11 +608,31 @@ type ErrorMonitor struct {
 	Diagnostic *Diagnostic `json:"diagnostic,omitzero"`
 }
 
-// The params an error monitor reads: the metrics it binds, and the query it evaluates over
-// them.
+// The params a monitor read serves, with every key the server stores. The params an error
+// monitor reads: the metrics it binds, the query it evaluates over them, and how long a
+// quiet group keeps its alert open.
 type ErrorMonitorParams struct {
 	Metrics []MetricAlias `json:"metrics"`
 	Query   string        `json:"query"`
+
+	// How long an alert's group may report no error before its open alert resolves as
+	// series_expired, in milliseconds, counted only while the monitor is checked, so a pause
+	// does not use it up.
+	QuietResolveAfter int64 `json:"quietResolveAfter"`
+}
+
+// The params a create or an update sends, where a key the server can default may be left
+// out. The params an error monitor reads: the metrics it binds, the query it evaluates over
+// them, and how long a quiet group keeps its alert open.
+type ErrorMonitorParamsInput struct {
+	Metrics []MetricAlias `json:"metrics"`
+	Query   string        `json:"query"`
+
+	// How long an alert's group may report no error before its open alert resolves as
+	// series_expired, in milliseconds, counted only while the monitor is checked, so a pause
+	// does not use it up. Omit it or send 0 for the default, 14 days; the range is 1 hour to
+	// 30 days.
+	QuietResolveAfter int64 `json:"quietResolveAfter,omitzero"`
 }
 
 // The create and update body for an error monitor.
@@ -658,9 +678,10 @@ type ErrorMonitorRequest struct {
 	// DetectorSensitivity, which shares this vocabulary and answers a different question.
 	TrendSensitivity *TrendSensitivity `json:"trendSensitivity,omitzero"`
 
-	// The params an error monitor reads: the metrics it binds, and the query it evaluates over
-	// them.
-	Params ErrorMonitorParams `json:"params"`
+	// The params a create or an update sends, where a key the server can default may be left
+	// out. The params an error monitor reads: the metrics it binds, the query it evaluates
+	// over them, and how long a quiet group keeps its alert open.
+	Params ErrorMonitorParamsInput `json:"params"`
 }
 
 // An error monitor as the row stores it: the base plus the kind and its own params.
@@ -670,8 +691,9 @@ type ErrorMonitorSummary struct {
 	// The monitor kind this member is selected by.
 	Type MonitorType `json:"type"`
 
-	// The params an error monitor reads: the metrics it binds, and the query it evaluates over
-	// them.
+	// The params a monitor read serves, with every key the server stores. The params an error
+	// monitor reads: the metrics it binds, the query it evaluates over them, and how long a
+	// quiet group keeps its alert open.
 	Params ErrorMonitorParams `json:"params"`
 }
 

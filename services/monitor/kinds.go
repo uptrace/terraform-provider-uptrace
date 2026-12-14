@@ -93,6 +93,8 @@ const (
 	maxForecastHorizon   = 14 * 24 * time.Hour // monitorspec.MaxForecastHorizon
 	minAbsentResolve     = time.Hour           // monitorspec.MinAbsentResolveAfter
 	maxAbsentResolve     = 30 * 24 * time.Hour // monitorspec.MaxAbsentResolveAfter
+	minQuietResolve      = time.Hour           // monitorspec.MinQuietResolveAfter
+	maxQuietResolve      = 30 * 24 * time.Hour // monitorspec.MaxQuietResolveAfter
 )
 
 // boundedInt is an optionalComputedInt held to [min, max].
@@ -715,13 +717,16 @@ func init() {
 // --- error ---
 
 type errorParamsModel struct {
-	Metrics []metricAliasModel `tfsdk:"metrics"`
-	Query   types.String       `tfsdk:"query"`
+	Metrics           []metricAliasModel `tfsdk:"metrics"`
+	Query             types.String       `tfsdk:"query"`
+	QuietResolveAfter types.String       `tfsdk:"quiet_resolve_after"`
 }
 
 type errorParamsJSON struct {
 	Metrics []api.MetricAlias `json:"metrics"`
 	Query   string            `json:"query"`
+	// QuietResolveAfter is in milliseconds.
+	QuietResolveAfter *int64 `json:"quietResolveAfter,omitempty"`
 }
 
 var errorKind = &kind{
@@ -736,6 +741,10 @@ var errorKind = &kind{
 				Required:    true,
 				Description: `MQL expression, such as sum($logs) | group by _group_id | where _system in ("log:error", "log:fatal").`,
 			},
+			"quiet_resolve_after": boundedDuration("How long an alert's group may report no error before "+
+				"its alert resolves as series_expired, from 1h to 30d. Omit for the server default of 14d. "+
+				"Requires an app version that serves `quietResolveAfter` on error monitors.",
+				minQuietResolve, maxQuietResolve),
 		},
 	},
 	create: func(ctx context.Context, c *client.Client, projectID uint32, body []byte) (*api.MonitorSummaryResponse, error) {
@@ -762,7 +771,12 @@ func init() {
 	errorKind.toAPI = func(ctx context.Context, obj types.Object) (any, diag.Diagnostics) {
 		var diags diag.Diagnostics
 		m := paramsFromObject[errorParamsModel](ctx, obj, &diags)
-		return errorParamsJSON{Metrics: metricsToAPI(m.Metrics), Query: m.Query.ValueString()}, diags
+		out := errorParamsJSON{Metrics: metricsToAPI(m.Metrics), Query: m.Query.ValueString()}
+		var err error
+		if out.QuietResolveAfter, err = durationMillis(m.QuietResolveAfter); err != nil {
+			diags.AddError("invalid params.quiet_resolve_after", err.Error())
+		}
+		return out, diags
 	}
 	errorKind.fromAPI = func(ctx context.Context, raw json.RawMessage, priorObj types.Object) (types.Object, diag.Diagnostics) {
 		var diags diag.Diagnostics
@@ -772,7 +786,11 @@ func init() {
 			return priorObj, diags
 		}
 		prior := paramsFromObject[errorParamsModel](ctx, priorObj, &diags)
-		m := errorParamsModel{Metrics: metricsFromAPI(p.Metrics), Query: stringOrPrior(p.Query, prior.Query)}
+		m := errorParamsModel{
+			Metrics:           metricsFromAPI(p.Metrics),
+			Query:             stringOrPrior(p.Query, prior.Query),
+			QuietResolveAfter: optionalDuration(p.QuietResolveAfter, prior.QuietResolveAfter),
+		}
 		return paramsToObject(ctx, errorKind, &m, &diags), diags
 	}
 }

@@ -21,6 +21,8 @@ resource "uptrace_error_monitor" "example" {
   params = {
     metrics = [{ name = "uptrace_tracing_logs", alias = "$logs" }]
     query   = "sum($logs) | group by _group_id | where _system in (\"log:error\", \"log:fatal\")"
+    # A group quiet for a week is taken as fixed, and its alert resolves.
+    quiet_resolve_after = "7d"
   }
 }
 ```
@@ -55,6 +57,10 @@ Required:
 
 - `metrics` (Attributes List) Metrics the query refers to, each under an alias such as $requests. (see [below for nested schema](#nestedatt--params--metrics))
 - `query` (String) MQL expression, such as sum($logs) | group by _group_id | where _system in ("log:error", "log:fatal").
+
+Optional:
+
+- `quiet_resolve_after` (String) How long an alert's group may report no error before its alert resolves as series_expired, from 1h to 30d. Omit for the server default of 14d. Requires an app version that serves `quietResolveAfter` on error monitors. A duration string: ms, s, m, h, d (day) or w (week).
 
 <a id="nestedatt--params--metrics"></a>
 ### Nested Schema for `params.metrics`

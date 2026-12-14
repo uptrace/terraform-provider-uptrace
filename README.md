@@ -413,7 +413,8 @@ Type-specific `params`:
 - anomaly: `preset`, `sensitivity`, `direction`, `seasonality`, `min_volume`, `min_change`.
 - outlier: `min_peers`, `min_change`, `sensitivity`, `direction`, `keep_firing_for`.
 - forecast: `min_value`, `max_value`, `seasonality`, `horizon`.
-- error: only `metrics` and `query`.
+- error: `metrics`, `query` and `quiet_resolve_after`: how long an alert's group may report no
+  error before its alert resolves, `1h` to `30d`. Defaults to `14d`.
 - slo: `metrics`, `good_query`, `total_query`, `grouping`, `resolution`, `target`, `window_kind`,
   `rolling_window`, and `rules`, each `{ name, priority, type }` plus `long_window`, `short_window`,
   `factor` for `burn_rate` or `consumed_bound` for `budget_consumed`, and `min_total`.

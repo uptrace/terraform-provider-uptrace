@@ -61,7 +61,7 @@ var serverParams = map[string]string{
 	}`,
 	"error": `{
 		"metrics": [{"name": "uptrace_tracing_logs", "alias": "$logs"}],
-		"query": "sum($logs{}) | group by _group_id"
+		"query": "sum($logs{}) | group by _group_id", "quietResolveAfter": 1209600000
 	}`,
 	"slo": `{
 		"metrics": [{"name": "uptrace_tracing_spans", "alias": "$spans"}],
@@ -582,6 +582,7 @@ func TestBoundedKnobs_refuseWhatTheServerRewrites(t *testing.T) {
 		{outlierKind, "keep_firing_for", []string{"0s", "9s", "2h1m"}, []string{"10s", "30m", "2h"}},
 		{forecastKind, "horizon", []string{"0s", "59m", "15d"}, []string{"1h", "3d", "14d"}},
 		{thresholdKind, "absent_resolve_after", []string{"0s", "59m", "31d"}, []string{"1h", "1d", "30d"}},
+		{errorKind, "quiet_resolve_after", []string{"0s", "59m", "31d"}, []string{"1h", "14d", "30d"}},
 	} {
 		for _, v := range tc.bad {
 			require.Equal(t, 1, durationErrs(tc.kind, tc.name, v), "%s = %q", tc.name, v)

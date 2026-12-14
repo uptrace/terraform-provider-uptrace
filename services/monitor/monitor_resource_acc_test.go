@@ -246,7 +246,7 @@ resource "uptrace_threshold_monitor" "test" {
 func TestAccErrorMonitor_basic(t *testing.T) {
 	const addr = "uptrace_error_monitor.test"
 	base := testAccProjectConfig("acc-error-org", "acc-error-project")
-	monitor := func(query string) string {
+	monitor := func(query, dials string) string {
 		return fmt.Sprintf(`
 resource "uptrace_error_monitor" "test" {
   project_id = uptrace_project.test.id
@@ -255,20 +255,27 @@ resource "uptrace_error_monitor" "test" {
   params = {
     metrics = [{ name = "uptrace_tracing_logs", alias = "$logs" }]
     query   = %q
+    %s
   }
 }
-`, query)
+`, query, dials)
 	}
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testutil.PreCheck(t) },
 		ProtoV6ProviderFactories: testutil.ProtoV6ProviderFactories,
 		CheckDestroy:             testAccCheckMonitorDestroy(t, "uptrace_error_monitor"),
 		Steps: testAccMonitorSteps(addr, base,
-			monitor(`sum($logs) | group by _group_id | where _system in ("log:error", "log:fatal")`),
-			monitor(`sum($logs) | group by _group_id | where _system = "log:fatal"`),
-			[]resource.TestCheckFunc{resource.TestCheckResourceAttrSet(addr, "id")},
-			[]resource.TestCheckFunc{resource.TestCheckResourceAttr(addr, "params.query",
-				`sum($logs) | group by _group_id | where _system = "log:fatal"`)},
+			monitor(`sum($logs) | group by _group_id | where _system in ("log:error", "log:fatal")`, ""),
+			monitor(`sum($logs) | group by _group_id | where _system = "log:fatal"`, `quiet_resolve_after = "3d"`),
+			[]resource.TestCheckFunc{
+				resource.TestCheckResourceAttrSet(addr, "id"),
+				resource.TestCheckResourceAttr(addr, "params.quiet_resolve_after", "14d"),
+			},
+			[]resource.TestCheckFunc{
+				resource.TestCheckResourceAttr(addr, "params.query",
+					`sum($logs) | group by _group_id | where _system = "log:fatal"`),
+				resource.TestCheckResourceAttr(addr, "params.quiet_resolve_after", "3d"),
+			},
 		),
 	})
 }
