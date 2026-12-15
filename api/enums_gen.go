@@ -398,6 +398,10 @@ const (
 	// alert list.
 	ErrorCodeSLOCorrectionFilter ErrorCode = "slo_correction_filter"
 
+	// The notification channel list cannot apply its filter parameter, as alert_filter is for
+	// the alert list.
+	ErrorCodeNotifChannelFilter ErrorCode = "notif_channel_filter"
+
 	// The explorer cannot apply its filter row, as alert_filter is for the alert list.
 	ErrorCodeSpanFilter ErrorCode = "span_filter"
 
@@ -697,6 +701,7 @@ func ErrorCodeValues() []ErrorCode {
 		ErrorCodeMonitorFilter,
 		ErrorCodeSLOSubjectFilter,
 		ErrorCodeSLOCorrectionFilter,
+		ErrorCodeNotifChannelFilter,
 		ErrorCodeSpanFilter,
 		ErrorCodeProfileFilter,
 		ErrorCodeSearchScope,
