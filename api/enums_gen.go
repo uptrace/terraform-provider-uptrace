@@ -814,7 +814,7 @@ const (
 	// An administrator withdrew the invitation.
 	InviteStatusCanceled InviteStatus = "canceled"
 
-	// The invitation lapsed before anybody accepted it.
+	// Nobody accepted the invitation before it expired.
 	InviteStatusExpired InviteStatus = "expired"
 )
 
