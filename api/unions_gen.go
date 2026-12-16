@@ -91,7 +91,7 @@ func (u *Monitor) UnmarshalJSON(data []byte) error {
 }
 
 // A monitor as the row stores it. This is what a write echoes back, and what the YAML
-// import serves: the worded diagnosis and the alert tallies are things a read derives. The
+// import serves: the worded diagnosis and the alert counts are things a read derives. The
 // type field selects the member, and that member names the params the kind reads.
 //
 // Exactly one member is set, and Tag reports which. The tag on the wire is "type".
