@@ -89,9 +89,9 @@ const (
 	// The clause groups the result by one or more attributes.
 	ClauseTypeGrouping ClauseType = "grouping"
 
-	// Deprecated: send where, having or search. The routing is not decided yet: the parser
-	// reads the clause as where, or as the clause its leading where, having or search keyword
-	// names. No parsed clause is answered with it, and no page sends it.
+	// Deprecated: send where or having. The routing is not decided yet: the parser reads the
+	// clause as where, or as the clause its leading where, having or search keyword names. No
+	// parsed clause is answered with it, and no page sends it.
 	ClauseTypeFilter ClauseType = "filter"
 
 	// The clause narrows the rows before aggregation.
@@ -100,7 +100,11 @@ const (
 	// The clause narrows the groups after aggregation.
 	ClauseTypeHaving ClauseType = "having"
 
-	// The clause is a full-text search over the row's attributes.
+	// Deprecated: send the term in the search parameter, or a where clause. A query reads a
+	// search clause as the where clause that matches the same rows, and answers that where
+	// clause in its place: has on the display name and the text index, contains on every other
+	// attribute. A clause that no where clause can state, such as a full-text term on a
+	// metric, is still answered as search.
 	ClauseTypeSearch ClauseType = "search"
 )
 
