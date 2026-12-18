@@ -1399,6 +1399,12 @@ type OrgUser struct {
 
 	// Unix timestamp (milliseconds).
 	UpdatedAt float64 `json:"updatedAt"`
+
+	// When an organization admin or the identity provider deactivated this single sign-on
+	// membership, in epoch milliseconds. Zero for an active membership. A deactivated
+	// membership grants nothing, and every credential its provider issued to the person stops
+	// working; only a membership of a single sign-on provider is deactivated.
+	DeactivatedAt float64 `json:"deactivatedAt"`
 }
 
 // One org user in full — the identity, the membership row, and the projects reached.
@@ -1422,7 +1428,7 @@ type OrgUserProfileResponse struct {
 }
 
 // Response wrapping a single OrgUser under the `user` key.
-type OrgUserRoleResponse struct {
+type OrgUserResponse struct {
 	// An organization membership row. Links a user to an organization with a role.
 	User OrgUser `json:"user"`
 }

@@ -513,7 +513,7 @@ type UpdateOrgUserRoleRequest struct {
 }
 
 // UpdateOrgUserRoleResponse is what UpdateOrgUserRole answers with.
-type UpdateOrgUserRoleResponse = OrgUserRoleResponse
+type UpdateOrgUserRoleResponse = OrgUserResponse
 
 // UpdateOutlierMonitorBody is the body UpdateOutlierMonitor takes.
 type UpdateOutlierMonitorBody = OutlierMonitorRequest
