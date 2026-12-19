@@ -14,7 +14,7 @@ const (
 	expectedReleaseProject  = "terraform-provider-uptrace"
 )
 
-// TestReleaseIdentityMatchesRegistryProviderName pins terraform:R1.
+// TestReleaseIdentityMatchesRegistryProviderName verifies terraform:R1.
 // It holds terraform:TC-1: the registry address and the release artifact names.
 func TestReleaseIdentityMatchesRegistryProviderName(t *testing.T) {
 	t.Helper()
