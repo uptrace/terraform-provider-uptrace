@@ -409,6 +409,12 @@ const (
 	// The explorer cannot apply its filter row, as alert_filter is for the alert list.
 	ErrorCodeSpanFilter ErrorCode = "span_filter"
 
+	// A span read cannot read a clause of its query text or of its where parameter: the clause
+	// does not parse, or names what the query cannot compile. The clause is in the detail. A
+	// request that sends the query only to narrow what it lists, such as an attribute listing,
+	// can ask again without it.
+	ErrorCodeSpanQuery ErrorCode = "span_query"
+
 	// The Profiles page cannot apply its filter row, as alert_filter is for the alert list.
 	ErrorCodeProfileFilter ErrorCode = "profile_filter"
 
@@ -420,6 +426,12 @@ const (
 
 	// The query names a metric that does not exist.
 	ErrorCodeMetricNotFound ErrorCode = "metric_not_found"
+
+	// A metric read cannot read a clause of its query: the clause does not parse, or names
+	// what the query cannot compile. The problem's query member marks the clause. A request
+	// that sends the query only to narrow what it lists, such as an attribute listing, can ask
+	// again without it.
+	ErrorCodeMetricQuery ErrorCode = "metric_query"
 
 	// The server cannot read a dashboard template file.
 	ErrorCodeTemplateYAML ErrorCode = "template_yaml"
@@ -707,10 +719,12 @@ func ErrorCodeValues() []ErrorCode {
 		ErrorCodeSLOCorrectionFilter,
 		ErrorCodeNotifChannelFilter,
 		ErrorCodeSpanFilter,
+		ErrorCodeSpanQuery,
 		ErrorCodeProfileFilter,
 		ErrorCodeSearchScope,
 		ErrorCodeNotifChannel,
 		ErrorCodeMetricNotFound,
+		ErrorCodeMetricQuery,
 		ErrorCodeTemplateYAML,
 		ErrorCodeAlreadyInstalled,
 		ErrorCodeAuthDisabled,

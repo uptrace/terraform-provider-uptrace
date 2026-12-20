@@ -1648,8 +1648,10 @@ type ProblemDetails struct {
 	// other problem.
 	Join string `json:"join,omitzero"`
 
-	// The clauses of a metric query that the read refused for one of them, each as the parser
-	// read it. The clause that failed carries its error. Absent on every other problem.
+	// The clauses of a metric query that the read refused, each as the parser read it. The
+	// clause that failed carries its error. No clause carries one when the refused input is
+	// the read's where parameter, or a filter that is no single clause. Absent on every other
+	// problem.
 	Query []QueryClause `json:"query,omitempty"`
 }
 
