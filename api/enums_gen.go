@@ -492,6 +492,11 @@ const (
 	// is not complete. An administrator of the organization checks the provider.
 	ErrorCodeSSOProviderUnavailable ErrorCode = "sso_provider_unavailable"
 
+	// No enabled single sign-on provider is set up for the domain. A domain no organization
+	// registered and one whose provider is turned off get the same answer. The user checks the
+	// domain, or signs in another way.
+	ErrorCodeSSODomainUnknown ErrorCode = "sso_domain_unknown"
+
 	// A site admin cannot impersonate this account: it has a second factor enrolled, and the
 	// impersonation session cannot answer its challenge.
 	ErrorCodeImpersonationRefused ErrorCode = "impersonation_refused"
@@ -740,6 +745,7 @@ func ErrorCodeValues() []ErrorCode {
 		ErrorCodeSSOLoginRequired,
 		ErrorCodeSSOSessionExpired,
 		ErrorCodeSSOProviderUnavailable,
+		ErrorCodeSSODomainUnknown,
 		ErrorCodeImpersonationRefused,
 		ErrorCodeNotificationNotFound,
 		ErrorCodeLinkNotFound,
