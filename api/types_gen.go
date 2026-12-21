@@ -2039,8 +2039,9 @@ type QueryClause struct {
 	// clause a client sent as filter comes back as where, having or search.
 	Type ClauseType `json:"type"`
 
-	// The clause's own query text. It is the canonical render of what parsed, and the exact
-	// source the error points at where the clause did not.
+	// The clause's own query text. It is the canonical render of what parsed, the exact source
+	// the error points at where the clause did not, and the text the clause was read as where
+	// the server refused it with no position.
 	Query string `json:"query"`
 
 	// Why one clause did not parse, positioned against the clause's own query text so an
