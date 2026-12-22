@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -842,6 +843,11 @@ func (r *monitorResource) apply(ctx context.Context, monitor any, m *monitorMode
 	var mon monitorResponse
 	if err := json.Unmarshal(b, &mon); err != nil {
 		diags.AddError("failed to decode monitor", err.Error())
+		return nil, diags
+	}
+	if !slices.ContainsFunc(kinds, func(k *kind) bool { return k.name == mon.Type }) {
+		diags.AddError("monitor type not managed", fmt.Sprintf(
+			"monitor %d is a %s monitor, which this provider does not manage", mon.ID, mon.Type))
 		return nil, diags
 	}
 	if mon.Type != r.kind.name {

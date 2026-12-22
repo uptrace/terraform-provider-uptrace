@@ -19,6 +19,7 @@ type Monitor struct {
 	Forecast  *ForecastMonitor  `json:"-"`
 	Error     *ErrorMonitor     `json:"-"`
 	SLO       *SLOMonitor       `json:"-"`
+	Check     *CheckMonitor     `json:"-"`
 }
 
 // Tag reports which member is set, and is the empty string when none is.
@@ -36,6 +37,8 @@ func (u Monitor) Tag() MonitorType {
 		return MonitorTypeError
 	case u.SLO != nil:
 		return MonitorTypeSLO
+	case u.Check != nil:
+		return MonitorTypeCheck
 	}
 	return ""
 }
@@ -56,6 +59,8 @@ func (u Monitor) MarshalJSON() ([]byte, error) {
 		return json.Marshal(u.Error)
 	case u.SLO != nil:
 		return json.Marshal(u.SLO)
+	case u.Check != nil:
+		return json.Marshal(u.Check)
 	}
 	return nil, errors.New("Monitor: no member is set")
 }
@@ -86,6 +91,9 @@ func (u *Monitor) UnmarshalJSON(data []byte) error {
 	case MonitorTypeSLO:
 		u.SLO = new(SLOMonitor)
 		return json.Unmarshal(data, u.SLO)
+	case MonitorTypeCheck:
+		u.Check = new(CheckMonitor)
+		return json.Unmarshal(data, u.Check)
 	}
 	return fmt.Errorf("type: the tag %q names no member", tag)
 }
@@ -102,6 +110,7 @@ type MonitorSummary struct {
 	Forecast  *ForecastMonitorSummary  `json:"-"`
 	Error     *ErrorMonitorSummary     `json:"-"`
 	SLO       *SLOMonitorSummary       `json:"-"`
+	Check     *CheckMonitorSummary     `json:"-"`
 }
 
 // Tag reports which member is set, and is the empty string when none is.
@@ -119,6 +128,8 @@ func (u MonitorSummary) Tag() MonitorType {
 		return MonitorTypeError
 	case u.SLO != nil:
 		return MonitorTypeSLO
+	case u.Check != nil:
+		return MonitorTypeCheck
 	}
 	return ""
 }
@@ -139,6 +150,8 @@ func (u MonitorSummary) MarshalJSON() ([]byte, error) {
 		return json.Marshal(u.Error)
 	case u.SLO != nil:
 		return json.Marshal(u.SLO)
+	case u.Check != nil:
+		return json.Marshal(u.Check)
 	}
 	return nil, errors.New("MonitorSummary: no member is set")
 }
@@ -169,6 +182,9 @@ func (u *MonitorSummary) UnmarshalJSON(data []byte) error {
 	case MonitorTypeSLO:
 		u.SLO = new(SLOMonitorSummary)
 		return json.Unmarshal(data, u.SLO)
+	case MonitorTypeCheck:
+		u.Check = new(CheckMonitorSummary)
+		return json.Unmarshal(data, u.Check)
 	}
 	return fmt.Errorf("type: the tag %q names no member", tag)
 }

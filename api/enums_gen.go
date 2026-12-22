@@ -114,6 +114,161 @@ func AnomalyPresetValues() []AnomalyPreset {
 	}
 }
 
+// What part of a check's response an assertion reads.
+type CheckAssertionKind string
+
+const (
+	// The HTTP status code of the response.
+	CheckAssertionKindStatusCode CheckAssertionKind = "status_code"
+
+	// How long the run took, in milliseconds.
+	CheckAssertionKindResponseTime CheckAssertionKind = "response_time"
+
+	// The value of the response header the target names.
+	CheckAssertionKindHeader CheckAssertionKind = "header"
+
+	// The response body.
+	CheckAssertionKindBody CheckAssertionKind = "body"
+
+	// The value at the JSON path the target names in a JSON response body.
+	CheckAssertionKindJSONPath CheckAssertionKind = "json_path"
+)
+
+// CheckAssertionKindValues returns every CheckAssertionKind the contract states, in the
+// order it states them.
+func CheckAssertionKindValues() []CheckAssertionKind {
+	return []CheckAssertionKind{
+		CheckAssertionKindStatusCode,
+		CheckAssertionKindResponseTime,
+		CheckAssertionKindHeader,
+		CheckAssertionKindBody,
+		CheckAssertionKindJSONPath,
+	}
+}
+
+// How an assertion compares the value it reads with the value it states.
+type CheckAssertionOp string
+
+const (
+	// The value equals the stated value.
+	CheckAssertionOpEquals CheckAssertionOp = "equals"
+
+	// The value is inside the stated range, written as min-max.
+	CheckAssertionOpInRange CheckAssertionOp = "in_range"
+
+	// The value is one of the stated comma-separated values.
+	CheckAssertionOpOneOf CheckAssertionOp = "one_of"
+
+	// The value is less than the stated number.
+	CheckAssertionOpLessThan CheckAssertionOp = "less_than"
+
+	// The value is present. The stated value is ignored.
+	CheckAssertionOpExists CheckAssertionOp = "exists"
+
+	// The value contains the stated text.
+	CheckAssertionOpContains CheckAssertionOp = "contains"
+
+	// The value does not contain the stated text.
+	CheckAssertionOpNotContains CheckAssertionOp = "not_contains"
+)
+
+// CheckAssertionOpValues returns every CheckAssertionOp the contract states, in the order
+// it states them.
+func CheckAssertionOpValues() []CheckAssertionOp {
+	return []CheckAssertionOp{
+		CheckAssertionOpEquals,
+		CheckAssertionOpInRange,
+		CheckAssertionOpOneOf,
+		CheckAssertionOpLessThan,
+		CheckAssertionOpExists,
+		CheckAssertionOpContains,
+		CheckAssertionOpNotContains,
+	}
+}
+
+// The DNS record type a dns check asks for.
+type CheckDNSRecordType string
+
+const (
+	CheckDNSRecordTypeA     CheckDNSRecordType = "A"
+	CheckDNSRecordTypeAAAA  CheckDNSRecordType = "AAAA"
+	CheckDNSRecordTypeCNAME CheckDNSRecordType = "CNAME"
+	CheckDNSRecordTypeMX    CheckDNSRecordType = "MX"
+	CheckDNSRecordTypeTXT   CheckDNSRecordType = "TXT"
+	CheckDNSRecordTypeNS    CheckDNSRecordType = "NS"
+)
+
+// CheckDNSRecordTypeValues returns every CheckDNSRecordType the contract states, in the
+// order it states them.
+func CheckDNSRecordTypeValues() []CheckDNSRecordType {
+	return []CheckDNSRecordType{
+		CheckDNSRecordTypeA,
+		CheckDNSRecordTypeAAAA,
+		CheckDNSRecordTypeCNAME,
+		CheckDNSRecordTypeMX,
+		CheckDNSRecordTypeTXT,
+		CheckDNSRecordTypeNS,
+	}
+}
+
+// The HTTP method an http check sends.
+type CheckHTTPMethod string
+
+const (
+	CheckHTTPMethodGET     CheckHTTPMethod = "GET"
+	CheckHTTPMethodHEAD    CheckHTTPMethod = "HEAD"
+	CheckHTTPMethodPOST    CheckHTTPMethod = "POST"
+	CheckHTTPMethodPUT     CheckHTTPMethod = "PUT"
+	CheckHTTPMethodPATCH   CheckHTTPMethod = "PATCH"
+	CheckHTTPMethodDELETE  CheckHTTPMethod = "DELETE"
+	CheckHTTPMethodOPTIONS CheckHTTPMethod = "OPTIONS"
+)
+
+// CheckHTTPMethodValues returns every CheckHTTPMethod the contract states, in the order it
+// states them.
+func CheckHTTPMethodValues() []CheckHTTPMethod {
+	return []CheckHTTPMethod{
+		CheckHTTPMethodGET,
+		CheckHTTPMethodHEAD,
+		CheckHTTPMethodPOST,
+		CheckHTTPMethodPUT,
+		CheckHTTPMethodPATCH,
+		CheckHTTPMethodDELETE,
+		CheckHTTPMethodOPTIONS,
+	}
+}
+
+// What a synthetic check probes.
+type CheckType string
+
+const (
+	// Sends an HTTP request to a URL and checks the response.
+	CheckTypeHTTP CheckType = "http"
+
+	// Opens a TLS connection to a host and checks its certificate.
+	CheckTypeTLS CheckType = "tls"
+
+	// Opens a TCP connection to a host and port.
+	CheckTypeTCP CheckType = "tcp"
+
+	// Resolves a name and checks the answer.
+	CheckTypeDNS CheckType = "dns"
+
+	// Waits for a ping that a job sends, and fails when one is late past its grace.
+	CheckTypeHeartbeat CheckType = "heartbeat"
+)
+
+// CheckTypeValues returns every CheckType the contract states, in the order it states them.
+func CheckTypeValues() []CheckType {
+	return []CheckType{
+		CheckTypeHTTP,
+		CheckTypeTLS,
+		CheckTypeTCP,
+		CheckTypeDNS,
+		CheckTypeHeartbeat,
+	}
+}
+
 // What one clause of a split query does. The parser reports the routing it chose, so a
 // clause a client sent as filter comes back as where, having or search.
 type ClauseType string
@@ -438,6 +593,9 @@ const (
 	// alert list.
 	ErrorCodeSLOCorrectionFilter ErrorCode = "slo_correction_filter"
 
+	// The check list cannot apply its filter parameter, as alert_filter is for the alert list.
+	ErrorCodeCheckFilter ErrorCode = "check_filter"
+
 	// The notification channel list cannot apply its filter parameter, as alert_filter is for
 	// the alert list.
 	ErrorCodeNotifChannelFilter ErrorCode = "notif_channel_filter"
@@ -758,6 +916,7 @@ func ErrorCodeValues() []ErrorCode {
 		ErrorCodeMonitorFilter,
 		ErrorCodeSLOSubjectFilter,
 		ErrorCodeSLOCorrectionFilter,
+		ErrorCodeCheckFilter,
 		ErrorCodeNotifChannelFilter,
 		ErrorCodeSpanFilter,
 		ErrorCodeSpanQuery,
@@ -982,7 +1141,7 @@ func MonitorStatusValues() []MonitorStatus {
 // The decision a monitor makes. threshold fires outside a fixed range you state, anomaly on
 // a departure from a model fitted on history, outlier on a series that departs from its
 // peers, forecast on a crossing projected within the horizon; error fires on matching log
-// records and slo on a burn-rate rule.
+// records, slo on a burn-rate rule, and check when a synthetic check fails N runs in a row.
 type MonitorType string
 
 const (
@@ -1006,6 +1165,10 @@ const (
 
 	// Evaluates burn-rate rules over an SLO's error budget.
 	MonitorTypeSLO MonitorType = "slo"
+
+	// Runs a synthetic check against a URL, host or heartbeat and fires when it fails N runs
+	// in a row.
+	MonitorTypeCheck MonitorType = "check"
 )
 
 // MonitorTypeValues returns every MonitorType the contract states, in the order it states
@@ -1018,6 +1181,7 @@ func MonitorTypeValues() []MonitorType {
 		MonitorTypeForecast,
 		MonitorTypeError,
 		MonitorTypeSLO,
+		MonitorTypeCheck,
 	}
 }
 
@@ -1627,7 +1791,7 @@ func SlackAuthMethodValues() []SlackAuthMethod {
 	}
 }
 
-// Aggregation that folds an hourly trend to one value. A metric or an SLO monitor that
+// Aggregation that folds an hourly trend to one value. A metric, SLO or check monitor that
 // states none takes last, and an error monitor sum.
 type TrendAggFunc string
 

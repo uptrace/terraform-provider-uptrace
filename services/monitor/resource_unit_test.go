@@ -513,6 +513,24 @@ func TestApply_rejectsAnotherType(t *testing.T) {
 	require.Contains(t, diags.Errors()[0].Detail(), "uptrace_error_monitor")
 }
 
+// TestApplyRefusesAKindTheProviderDoesNotManage pins that a monitor of a kind with no
+// resource here (a check, read by id on an import) is named, instead of the error
+// suggesting a uptrace_check_monitor resource that does not exist. The monitor goes
+// through the generated decode, as a read serves it.
+func TestApplyRefusesAKindTheProviderDoesNotManage(t *testing.T) {
+	r := &monitorResource{kind: kindByName(t, "threshold")}
+	m := testModel(t, r.kind, types.ObjectNull(r.kind.paramsAttrTypes()))
+
+	var out api.MonitorResponse
+	require.NoError(t, json.Unmarshal([]byte(`{"monitor":{"id":7,"type":"check","name":"Ping","repeatInterval":{"strategy":"fixed","interval":3600000},"params":{}}}`), &out))
+	require.NotNil(t, out.Monitor.Check, "the generated union decodes a check")
+
+	_, diags := r.apply(context.Background(), out.Monitor, m, nil)
+	require.True(t, diags.HasError())
+	require.Contains(t, diags.Errors()[0].Detail(), "is a check monitor, which this provider does not manage")
+	require.NotContains(t, diags.Errors()[0].Detail(), "uptrace_check_monitor")
+}
+
 func TestFormatDuration(t *testing.T) {
 	for in, want := range map[int64]string{
 		0:             "0s",

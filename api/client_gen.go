@@ -254,7 +254,7 @@ func (c *Client) CreateThresholdMonitor(ctx context.Context, req CreateThreshold
 
 // DeleteMonitor calls DELETE /internal/v1/monitors/{project_id}/{monitor_id}.
 //
-// Delete a metric or error monitor by ID.
+// Delete a monitor by ID, of any type.
 func (c *Client) DeleteMonitor(ctx context.Context, req DeleteMonitorRequest) (*DeleteMonitorResponse, error) {
 	return do[DeleteMonitorResponse](ctx, c.rt, call{
 		Method: http.MethodDelete,

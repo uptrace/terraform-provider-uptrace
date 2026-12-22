@@ -190,7 +190,7 @@ type AnomalyMonitorRequest struct {
 	// applies, and each member carries the knobs that strategy reads.
 	RepeatInterval *RepeatInterval `json:"repeatInterval,omitzero"`
 
-	// Aggregation that folds an hourly trend to one value. A metric or an SLO monitor that
+	// Aggregation that folds an hourly trend to one value. A metric, SLO or check monitor that
 	// states none takes last, and an error monitor sum.
 	TrendAggFunc *TrendAggFunc `json:"trendAggFunc,omitzero"`
 
@@ -333,6 +333,10 @@ type BaseMonitor struct {
 	// Unix timestamp (milliseconds) until which the monitor is paused. Set when status=paused.
 	PausedUntil float64 `json:"pausedUntil"`
 
+	// When the monitor was paused, in epoch milliseconds. Null when it is not paused, or when
+	// it was paused before this time was recorded.
+	PausedAt *float64 `json:"pausedAt"`
+
 	// Last error message that caused the monitor to be disabled. Set when status=disabled.
 	Error string `json:"error"`
 
@@ -351,7 +355,7 @@ type BaseMonitor struct {
 	// applies, and each member carries the knobs that strategy reads.
 	RepeatInterval RepeatInterval `json:"repeatInterval"`
 
-	// Aggregation that folds an hourly trend to one value. A metric or an SLO monitor that
+	// Aggregation that folds an hourly trend to one value. A metric, SLO or check monitor that
 	// states none takes last, and an error monitor sum.
 	TrendAggFunc TrendAggFunc `json:"trendAggFunc"`
 
@@ -412,7 +416,7 @@ type BaseMonitorRequest struct {
 	// applies, and each member carries the knobs that strategy reads.
 	RepeatInterval *RepeatInterval `json:"repeatInterval,omitzero"`
 
-	// Aggregation that folds an hourly trend to one value. A metric or an SLO monitor that
+	// Aggregation that folds an hourly trend to one value. A metric, SLO or check monitor that
 	// states none takes last, and an error monitor sum.
 	TrendAggFunc TrendAggFunc `json:"trendAggFunc,omitzero"`
 
@@ -517,6 +521,50 @@ type BaseNotificationChannelRequest struct {
 	Condition string `json:"condition,omitzero"`
 }
 
+// One condition a check's response must meet for the run to pass.
+type CheckAssertion struct {
+	// What part of a check's response an assertion reads.
+	Kind CheckAssertionKind `json:"kind"`
+
+	// How an assertion compares the value it reads with the value it states.
+	Op CheckAssertionOp `json:"op"`
+
+	// The header name of a header assertion, or the JSON path of a json_path assertion. Empty
+	// for the other kinds.
+	Target string `json:"target,omitzero"`
+
+	// The value the op compares with, such as 200-299 for in_range or 500 for less_than. Empty
+	// for exists. For status_code and response_time, equals and less_than take a number,
+	// in_range a min-max range and one_of numbers separated by commas; a status code is a
+	// whole number.
+	Value string `json:"value,omitzero"`
+}
+
+// The basic-auth credentials an http check sends. The password is always a secret.
+type CheckBasicAuth struct {
+	// The user name.
+	Username string `json:"username"`
+
+	// The password. A read serves it masked; an update that sends the mask back keeps the
+	// stored password.
+	Password string `json:"password"`
+}
+
+// The name a dns check resolves and what the answer must hold.
+type CheckDNSParams struct {
+	// The name to resolve.
+	Name string `json:"name"`
+
+	// The DNS record type a dns check asks for.
+	RecordType CheckDNSRecordType `json:"recordType"`
+
+	// The resolver to ask, as host or host:port. Omitted, the system resolver answers.
+	Resolver string `json:"resolver,omitzero"`
+
+	// A value the answer must hold. Omitted, any answer passes.
+	Contains string `json:"contains,omitzero"`
+}
+
 // Why a monitor's last check reached the status it did: the dominant blocking code and how
 // many of the check's series it accounts for. The raw form of the monitor's worded
 // diagnostic.
@@ -528,6 +576,153 @@ type CheckDiagnosis struct {
 
 	// Series the check evaluated.
 	TotalSeries int `json:"totalSeries"`
+}
+
+// What an http check sends and what its response must meet.
+type CheckHTTPParams struct {
+	// The HTTP method an http check sends.
+	Method CheckHTTPMethod `json:"method,omitzero"`
+
+	// The absolute http or https URL the check requests.
+	URL string `json:"url"`
+
+	// The request headers, at most 20.
+	Headers []CheckHeader `json:"headers,omitempty"`
+
+	// The request body, at most 64 KiB.
+	Body string `json:"body,omitzero"`
+
+	// The basic-auth credentials an http check sends. The password is always a secret.
+	BasicAuth *CheckBasicAuth `json:"basicAuth,omitzero"`
+
+	// Whether the check follows a redirect rather than judging it. Omitted, a create follows
+	// redirects and an update keeps the stored choice.
+	FollowRedirects *bool `json:"followRedirects,omitzero"`
+
+	// The conditions the response must meet, at most 20. Omitted, the status code must be in
+	// 200-299.
+	Assertions []CheckAssertion `json:"assertions,omitempty"`
+}
+
+// One request header an http check sends.
+type CheckHeader struct {
+	// The header name.
+	Name string `json:"name"`
+
+	// The header value. A read serves a secret header's value masked; an update that sends the
+	// mask back keeps the stored value.
+	Value string `json:"value"`
+
+	// Whether the value is a secret: it is stored encrypted and a read masks it. A read always
+	// states it. Omitted on a write, an update keeps the flag of the stored header of the same
+	// name, and otherwise it is true for Authorization, Proxy-Authorization, Cookie and
+	// X-API-Key, and false for any other name.
+	Secret *bool `json:"secret,omitzero"`
+}
+
+// How often a heartbeat check expects a ping, and how late one may be.
+type CheckHeartbeatParams struct {
+	// How often a ping is expected, in milliseconds, a whole number of minutes from 1 minute
+	// to 7 days.
+	Period int64 `json:"period"`
+
+	// How late a ping may be before the run fails, in milliseconds, from 0 to 24 hours.
+	// Omitted, it is 1 minute; 0 allows no lateness.
+	Grace *int64 `json:"grace,omitzero"`
+}
+
+// A check monitor as the detail read serves it: the stored row with the worded check
+// diagnosis derived on this read.
+type CheckMonitor struct {
+	CheckMonitorSummary
+
+	// One coded, quantified, worded statement — why an alert fired, why a series could not
+	// be judged, or why a check reached the status it did.
+	Diagnostic *Diagnostic `json:"diagnostic,omitzero"`
+}
+
+// A check's whole configuration, as a read serves it: the shared run settings, and the
+// block of the one check type it runs. Secret header values and the basic-auth password are
+// masked.
+type CheckMonitorParams struct {
+	// What a synthetic check probes.
+	CheckType CheckType `json:"checkType"`
+
+	// How often the check runs, in milliseconds, from 30 seconds to 1 hour. A heartbeat check
+	// is judged every minute whatever it states.
+	Interval int64 `json:"interval"`
+
+	// How long one attempt may take, in milliseconds, at most 30 seconds and at most the
+	// interval.
+	Timeout int64 `json:"timeout"`
+
+	// How many more attempts a failed run makes, 5 seconds apart, from 0 to 2. A run fails
+	// only when every attempt fails.
+	Retries int `json:"retries"`
+
+	// How many failed runs in a row fire an alert, from 1 to 15. It is always 1 for a
+	// heartbeat check, which alerts on the first missed ping.
+	FailuresToAlert int `json:"failuresToAlert"`
+
+	// Whether an http check sends a traceparent header, so the run's trace joins the target's
+	// own.
+	SendTraceparent bool `json:"sendTraceparent"`
+
+	// What an http check sends and what its response must meet.
+	HTTP *CheckHTTPParams `json:"http,omitzero"`
+
+	// The host a tls check connects to, and how close to expiry its certificate may be.
+	TLS *CheckTLSParams `json:"tls,omitzero"`
+
+	// The host and port a tcp check connects to.
+	TCP *CheckTCPParams `json:"tcp,omitzero"`
+
+	// The name a dns check resolves and what the answer must hold.
+	DNS *CheckDNSParams `json:"dns,omitzero"`
+
+	// How often a heartbeat check expects a ping, and how late one may be.
+	Heartbeat *CheckHeartbeatParams `json:"heartbeat,omitzero"`
+}
+
+// A check monitor as the row stores it: the base plus the kind and its own params.
+type CheckMonitorSummary struct {
+	BaseMonitor
+
+	// The monitor kind this member is selected by.
+	Type MonitorType `json:"type"`
+
+	// A check's whole configuration, as a read serves it: the shared run settings, and the
+	// block of the one check type it runs. Secret header values and the basic-auth password
+	// are masked.
+	Params CheckMonitorParams `json:"params"`
+}
+
+// The host and port a tcp check connects to.
+type CheckTCPParams struct {
+	// The host name or address.
+	Host string `json:"host"`
+
+	// The port, from 1 to 65535.
+	Port int `json:"port"`
+
+	// The conditions the connection must meet, at most 20, such as a response_time bound.
+	Assertions []CheckAssertion `json:"assertions,omitempty"`
+}
+
+// The host a tls check connects to, and how close to expiry its certificate may be.
+type CheckTLSParams struct {
+	// The host name or address.
+	Host string `json:"host"`
+
+	// The port, from 1 to 65535, such as 443.
+	Port int `json:"port"`
+
+	// The name the certificate must hold. Omitted, it is the host.
+	ServerName string `json:"serverName,omitzero"`
+
+	// The run fails when the certificate expires in fewer days than this, from 1 to 3650.
+	// Omitted, it is 14.
+	ExpiryDays int `json:"expiryDays,omitzero"`
 }
 
 // Why one clause did not parse, positioned against the clause's own query text so an editor
@@ -566,8 +761,9 @@ type ClickhouseProgress struct {
 }
 
 // The product's own adaptive schedule, which carries no knobs. It starts at 15 minutes and
-// doubles every third notification up to a day for a metric or SLO monitor, and starts at
-// an hour and doubles every second notification up to a week for an error monitor.
+// doubles every third notification up to a day for a metric, SLO or check monitor, and
+// starts at an hour and doubles every second notification up to a week for an error
+// monitor.
 type DefaultRepeatInterval struct {
 	Strategy RepeatIntervalStrategy `json:"strategy"`
 }
@@ -776,7 +972,7 @@ type ErrorMonitorRequest struct {
 	// applies, and each member carries the knobs that strategy reads.
 	RepeatInterval *RepeatInterval `json:"repeatInterval,omitzero"`
 
-	// Aggregation that folds an hourly trend to one value. A metric or an SLO monitor that
+	// Aggregation that folds an hourly trend to one value. A metric, SLO or check monitor that
 	// states none takes last, and an error monitor sum.
 	TrendAggFunc *TrendAggFunc `json:"trendAggFunc,omitzero"`
 
@@ -913,7 +1109,7 @@ type ForecastMonitorRequest struct {
 	// applies, and each member carries the knobs that strategy reads.
 	RepeatInterval *RepeatInterval `json:"repeatInterval,omitzero"`
 
-	// Aggregation that folds an hourly trend to one value. A metric or an SLO monitor that
+	// Aggregation that folds an hourly trend to one value. A metric, SLO or check monitor that
 	// states none takes last, and an error monitor sum.
 	TrendAggFunc *TrendAggFunc `json:"trendAggFunc,omitzero"`
 
@@ -1718,7 +1914,7 @@ type OutlierMonitorRequest struct {
 	// applies, and each member carries the knobs that strategy reads.
 	RepeatInterval *RepeatInterval `json:"repeatInterval,omitzero"`
 
-	// Aggregation that folds an hourly trend to one value. A metric or an SLO monitor that
+	// Aggregation that folds an hourly trend to one value. A metric, SLO or check monitor that
 	// states none takes last, and an error monitor sum.
 	TrendAggFunc *TrendAggFunc `json:"trendAggFunc,omitzero"`
 
@@ -2576,7 +2772,7 @@ type SLOMonitorRequest struct {
 	// applies, and each member carries the knobs that strategy reads.
 	RepeatInterval *RepeatInterval `json:"repeatInterval,omitzero"`
 
-	// Aggregation that folds an hourly trend to one value. A metric or an SLO monitor that
+	// Aggregation that folds an hourly trend to one value. A metric, SLO or check monitor that
 	// states none takes last, and an error monitor sum.
 	TrendAggFunc *TrendAggFunc `json:"trendAggFunc,omitzero"`
 
@@ -3113,7 +3309,7 @@ type ThresholdMonitorRequest struct {
 	// applies, and each member carries the knobs that strategy reads.
 	RepeatInterval *RepeatInterval `json:"repeatInterval,omitzero"`
 
-	// Aggregation that folds an hourly trend to one value. A metric or an SLO monitor that
+	// Aggregation that folds an hourly trend to one value. A metric, SLO or check monitor that
 	// states none takes last, and an error monitor sum.
 	TrendAggFunc *TrendAggFunc `json:"trendAggFunc,omitzero"`
 

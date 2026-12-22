@@ -183,6 +183,10 @@ type DeleteMonitorRequest struct {
 
 	// Monitor ID.
 	MonitorID uint64 `path:"monitor_id"`
+
+	// Also delete the monitors of a check, those whose key starts with synthetics:<check id>:,
+	// in the same transaction. Without it they stay. A monitor that is not a check has none.
+	WithCompanions bool `query:"with_companions,omitzero"`
 }
 
 // DeleteMonitorResponse is what DeleteMonitor answers with.
