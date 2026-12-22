@@ -850,15 +850,18 @@ type GetCurrentUserResponse struct {
 	SSOSession bool `json:"ssoSession"`
 
 	// The list leaves out at least one project the caller could view, because its organization
-	// requires two-factor authentication and the credential lacks a second factor: the caller
-	// has not enrolled, or a login without a second factor issued the token or the grant. A
-	// guest gets false.
+	// requires a second factor of the caller, by its two-factor policy or by its single
+	// sign-on requirement of a member an admin exempted, and the credential lacks one: the
+	// caller has not enrolled, or a login without a second factor issued the token or the
+	// grant. A guest gets false.
 	HasMFARefusedProjects bool `json:"hasMfaRefusedProjects"`
 
 	// The list leaves out at least one project the caller could view, because its organization
-	// requires single sign-on and the credential did not come from its provider. An
-	// organization that also refuses the caller under its two-factor policy counts in
-	// hasMfaRefusedProjects and not here. A guest gets false.
+	// requires single sign-on and asks the caller to sign in through its provider: the
+	// credential did not come from it. A member an admin exempted from the requirement is
+	// asked for a second factor instead, and counts in hasMfaRefusedProjects, as does an
+	// organization that also refuses the caller under its two-factor policy. A guest gets
+	// false.
 	HasSSORefusedProjects bool `json:"hasSsoRefusedProjects"`
 
 	// The strictest token lifetime cap, in days, among the organizations that a personal API
@@ -1237,7 +1240,8 @@ type Org struct {
 	TokenLifetimeCapDays int32 `json:"tokenLifetimeCapDays"`
 
 	// Whether the org requires SSO. The org then refuses each member who did not sign in
-	// through its SSO provider, except an owner with a second factor and a service account.
+	// through its SSO provider, except an owner with a second factor, a member an admin
+	// exempted with a second factor, and a service account.
 	SSORequired bool `json:"ssoRequired"`
 
 	// The stable, machine-readable category of an error response. A client branches on it,
@@ -1384,7 +1388,10 @@ type OrgUpdateRequest struct {
 	UpdatedAt *float64 `json:"updatedAt,omitzero"`
 }
 
-// An organization membership row. Links a user to an organization with a role.
+// An organization membership row. Links a user to an organization with a role. The SSO
+// exemptor is the admin who exempted the membership from the organization's single sign-on
+// requirement, as the caller reads a user. It is null when the membership is not exempt,
+// and once that admin's account is gone.
 type OrgUser struct {
 	ID     uint64 `json:"id"`
 	OrgID  uint64 `json:"orgId"`
@@ -1405,6 +1412,15 @@ type OrgUser struct {
 	// membership grants nothing, and every credential its provider issued to the person stops
 	// working; only a membership of a single sign-on provider is deactivated.
 	DeactivatedAt float64 `json:"deactivatedAt"`
+
+	// When an organization admin exempted this membership of the member's own login from the
+	// organization's single sign-on requirement, in epoch milliseconds. Zero for a membership
+	// that is not exempt. While the organization requires single sign-on, an exempt member
+	// keeps signing in with their own login if it proves two-factor authentication.
+	SSOExemptAt float64 `json:"ssoExemptAt"`
+
+	// Safe user summary for UI display.
+	SSOExemptor *PublicUser `json:"ssoExemptor"`
 }
 
 // One org user in full — the identity, the membership row, and the projects reached.
@@ -1412,7 +1428,10 @@ type OrgUserProfileResponse struct {
 	// A registered user account.
 	User User `json:"user"`
 
-	// An organization membership row. Links a user to an organization with a role.
+	// An organization membership row. Links a user to an organization with a role. The SSO
+	// exemptor is the admin who exempted the membership from the organization's single sign-on
+	// requirement, as the caller reads a user. It is null when the membership is not exempt,
+	// and once that admin's account is gone.
 	OrgUser OrgUser `json:"orgUser"`
 
 	// Projects the user has access to in this organization, each with that user's own
@@ -1429,7 +1448,10 @@ type OrgUserProfileResponse struct {
 
 // Response wrapping a single OrgUser under the `user` key.
 type OrgUserResponse struct {
-	// An organization membership row. Links a user to an organization with a role.
+	// An organization membership row. Links a user to an organization with a role. The SSO
+	// exemptor is the admin who exempted the membership from the organization's single sign-on
+	// requirement, as the caller reads a user. It is null when the membership is not exempt,
+	// and once that admin's account is gone.
 	User OrgUser `json:"user"`
 }
 
