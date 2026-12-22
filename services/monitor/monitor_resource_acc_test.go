@@ -55,22 +55,14 @@ func testAccMonitorSteps(addr, base, create, update string, createChecks, update
 	}
 }
 
-func TestAccThresholdMonitor_channelsAndRecovery(t *testing.T) {
+func TestAccThresholdMonitor_recovery(t *testing.T) {
 	const addr = "uptrace_threshold_monitor.test"
-	base := testAccProjectConfig("acc-threshold-org", "acc-threshold-project") + `
-resource "uptrace_telegram_channel" "test" {
-  project_id = uptrace_project.test.id
-  name       = "acc-threshold-tg"
-  priorities = ["high"]
-  chat_id    = -100123456
-}
-`
+	base := testAccProjectConfig("acc-threshold-org", "acc-threshold-project")
 	create := `
 resource "uptrace_threshold_monitor" "test" {
   project_id  = uptrace_project.test.id
   name        = "acc process stopped reporting"
   description = "{{ .Attrs.service_name }} sent no runtime metrics"
-  channel_ids = [uptrace_telegram_channel.test.id]
 
   repeat_interval = {
     strategy = "fixed"
@@ -92,9 +84,8 @@ resource "uptrace_threshold_monitor" "test" {
 `
 	update := `
 resource "uptrace_threshold_monitor" "test" {
-  project_id  = uptrace_project.test.id
-  name        = "acc process stopped reporting"
-  channel_ids = []
+  project_id = uptrace_project.test.id
+  name       = "acc process stopped reporting"
 
   params = {
     metrics       = [{ name = "go_goroutine_count", alias = "$goroutines" }]
@@ -112,8 +103,6 @@ resource "uptrace_threshold_monitor" "test" {
 		Steps: testAccMonitorSteps(addr, base, create, update,
 			[]resource.TestCheckFunc{
 				resource.TestCheckResourceAttrSet(addr, "id"),
-				resource.TestCheckResourceAttr(addr, "channel_ids.#", "1"),
-				resource.TestCheckResourceAttrPair(addr, "channel_ids.0", "uptrace_telegram_channel.test", "id"),
 				resource.TestCheckResourceAttr(addr, "repeat_interval.strategy", "fixed"),
 				resource.TestCheckResourceAttr(addr, "repeat_interval.interval", "1h"),
 				resource.TestCheckResourceAttr(addr, "params.resolution", "1m"),
@@ -122,8 +111,6 @@ resource "uptrace_threshold_monitor" "test" {
 				resource.TestCheckNoResourceAttr(addr, "params.max_value"),
 			},
 			[]resource.TestCheckFunc{
-				// channel_ids = [] must detach the channel server-side.
-				resource.TestCheckResourceAttr(addr, "channel_ids.#", "0"),
 				resource.TestCheckNoResourceAttr(addr, "description"),
 				resource.TestCheckResourceAttr(addr, "params.absent_points", "zero"),
 				// Only alert reads an absent expiry; the plan states the 0s the

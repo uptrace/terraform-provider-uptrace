@@ -24,7 +24,8 @@ the app CI copies it to the public GitHub repository that the Terraform Registry
   `PreCheck`, `CheckDestroy` and an import step. The acceptance tests run only with
   `TF_ACC=1`.
 - **A resource type name, an attribute name and an import ID format are frozen**
-  (`terraform:TC-2`). A rename ships a state upgrade and a major version.
+  (`terraform:TC-2`). A rename ships a state upgrade and a major version: before v1.0.0, the
+  next minor, as `RELEASING.md` states.
 - **Run the checks from this directory**: `task test`, `task vet`, `task lint`,
   `task fmt:check`. No lane of the root `task test` reaches this module. Before a pull request
   that changes only `terraform/`, run these and the root package tests,

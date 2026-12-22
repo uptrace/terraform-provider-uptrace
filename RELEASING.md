@@ -79,6 +79,9 @@ GitHub run does not work: a tag that it pushes starts no workflow.
    - **minor** (v0.2.0) — new resources or data sources, new attributes
    - **major** (v1.0.0) — breaking changes to existing resources or attributes
 
+   Before v1.0.0 the provider is experimental, and a breaking change takes the
+   next minor (v0.5.0 after v0.4.x), as Semantic Versioning allows for 0.y.z.
+
 4. Create and push an annotated tag on a commit of `dev` of uptrace/app:
 
    ```bash

@@ -3,12 +3,12 @@
 page_title: "uptrace_pagerduty_channel Resource - uptrace"
 subcategory: ""
 description: |-
-  Manages an Uptrace PagerDuty notification channel.
+  Manages an Uptrace PagerDuty notification channel. Requires an app version that serves /internal/v1/projects/{project_id}/routing-rules.
 ---
 
 # uptrace_pagerduty_channel (Resource)
 
-Manages an Uptrace PagerDuty notification channel.
+Manages an Uptrace PagerDuty notification channel. Requires an app version that serves `/internal/v1/projects/{project_id}/routing-rules`.
 
 ## Example Usage
 
@@ -25,7 +25,6 @@ resource "uptrace_project" "example" {
 resource "uptrace_pagerduty_channel" "example" {
   project_id  = uptrace_project.example.id
   name        = "alerts-pagerduty"
-  priorities  = ["high"]
   routing_key = "R01ABCDEFGHIJKLMN"
   severity    = "error"
 }
@@ -37,16 +36,12 @@ resource "uptrace_pagerduty_channel" "example" {
 ### Required
 
 - `name` (String) Human-readable channel name.
-- `priorities` (List of String) Alert priorities to match. Valid values: info, low, medium, high.
 - `project_id` (String) Project ID this channel belongs to. Changing this forces recreation.
 - `routing_key` (String, Sensitive) PagerDuty routing key.
 - `severity` (String) PagerDuty severity: critical, error, warning, or info.
 
 ### Optional
 
-- `condition` (String) Alert condition expression.
-- `match_all` (Boolean) Match all monitors. If false, only the monitors in monitor_ids, or the monitors that name the channel in their channel_ids, route here.
-- `monitor_ids` (Set of String) Monitor IDs to match when match_all is false. Omit to leave the links alone, as when monitors name the channel in their channel_ids; set [] to detach every monitor.
 - `rate_limit` (Attributes) How many notifications the channel delivers. Omit it for the default limit: 100 notifications an hour with a burst of 20, or 30 an hour with a burst of 10 for an email channel. A notification past the limit is not sent and is not retried, except the resolve of an alert in an incident tool. (see [below for nested schema](#nestedatt--rate_limit))
 
 ### Read-Only

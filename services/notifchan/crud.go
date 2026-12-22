@@ -32,21 +32,11 @@ type channelCRUD[M any] struct {
 // channelRequest is a channel create or update body: the fields every type
 // shares, the type, and that type's params. Each resource fills Params with
 // its generated params struct, so the body names only keys the spec lists.
-//
-// The shared fields are spelled here rather than taken from
-// api.BaseNotificationChannelRequest, which holds matchAll and condition as
-// values. The body must tell an omitted key from false and from the empty
-// string, and the members of api.NotificationChannelRequest, which the body
-// is decoded into, hold those fields as pointers.
 type channelRequest struct {
-	Name       string                            `json:"name"`
-	MatchAll   *bool                             `json:"matchAll,omitzero"`
-	MonitorIDs *[]uint64                         `json:"monitorIds,omitzero"`
-	Condition  *string                           `json:"condition,omitzero"`
-	RateLimit  *api.NotificationChannelRateLimit `json:"rateLimit,omitzero"`
-	Priorities []api.AlertPriority               `json:"priorities"`
-	Type       string                            `json:"type"`
-	Params     any                               `json:"params"`
+	Name      string                            `json:"name"`
+	RateLimit *api.NotificationChannelRateLimit `json:"rateLimit,omitzero"`
+	Type      string                            `json:"type"`
+	Params    any                               `json:"params"`
 }
 
 // channelResponse is a channel as the server returns it: the shared fields,

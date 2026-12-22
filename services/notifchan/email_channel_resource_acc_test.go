@@ -36,7 +36,6 @@ func testAccEmailChannelEveryoneConfig(name string) string {
 resource "uptrace_email_channel" "test" {
   project_id = uptrace_project.test.id
   name       = %q
-  priorities = ["high"]
   everyone   = true
 }
 `, name)
@@ -47,7 +46,6 @@ func testAccEmailChannelTeamConfig(name string) string {
 resource "uptrace_email_channel" "test" {
   project_id = uptrace_project.test.id
   name       = %q
-  priorities = ["high", "medium"]
   team_ids   = [uptrace_team.test.id]
 
   depends_on = [uptrace_team_project.test]
@@ -85,7 +83,6 @@ func TestAccEmailChannel_basic(t *testing.T) {
 					resource.TestCheckResourceAttr(addr, "everyone", "false"),
 					resource.TestCheckResourceAttr(addr, "team_ids.#", "1"),
 					resource.TestCheckTypeSetElemAttrPair(addr, "team_ids.*", "uptrace_team.test", "id"),
-					resource.TestCheckResourceAttr(addr, "priorities.#", "2"),
 				),
 			},
 			{

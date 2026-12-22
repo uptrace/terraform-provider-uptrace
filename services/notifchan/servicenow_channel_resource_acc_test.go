@@ -23,7 +23,6 @@ resource "uptrace_project" "test" {
 resource "uptrace_servicenow_channel" "test" {
   project_id = uptrace_project.test.id
   name       = %q
-  priorities = ["high"]
   url        = %q
   username   = %q
   password   = %q

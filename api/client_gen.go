@@ -194,6 +194,20 @@ func (c *Client) CreateProjectToken(ctx context.Context, req CreateProjectTokenR
 	})
 }
 
+// CreateRoutingRule calls POST /internal/v1/projects/{project_id}/routing-rules.
+//
+// Create a routing rule. It delivers from the next event of an alert it matches.
+func (c *Client) CreateRoutingRule(ctx context.Context, req CreateRoutingRuleRequest, body CreateRoutingRuleBody) (*CreateRoutingRuleResponse, error) {
+	return do[CreateRoutingRuleResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/projects/{project_id}/routing-rules",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
 // CreateSLOMonitor calls POST /internal/v1/monitors/{project_id}/slo.
 //
 // Create a monitor that evaluates burn-rate rules over an SLO's error budget. It states two
@@ -293,6 +307,18 @@ func (c *Client) DeleteProjectToken(ctx context.Context, req DeleteProjectTokenR
 	return do[DeleteProjectTokenResponse](ctx, c.rt, call{
 		Method: http.MethodDelete,
 		Path:   "/internal/v1/projects/{project_id}/tokens/{token_id}",
+		Params: req,
+		Accept: "application/json",
+	})
+}
+
+// DeleteRoutingRule calls DELETE /internal/v1/projects/{project_id}/routing-rules/{routing_rule_id}.
+//
+// Delete a routing rule.
+func (c *Client) DeleteRoutingRule(ctx context.Context, req DeleteRoutingRuleRequest) (*DeleteRoutingRuleResponse, error) {
+	return do[DeleteRoutingRuleResponse](ctx, c.rt, call{
+		Method: http.MethodDelete,
+		Path:   "/internal/v1/projects/{project_id}/routing-rules/{routing_rule_id}",
 		Params: req,
 		Accept: "application/json",
 	})
@@ -412,6 +438,18 @@ func (c *Client) GetProjectToken(ctx context.Context, req GetProjectTokenRequest
 	return do[GetProjectTokenResponse](ctx, c.rt, call{
 		Method: http.MethodGet,
 		Path:   "/internal/v1/projects/{project_id}/tokens/{token_id}",
+		Params: req,
+		Accept: "application/json",
+	})
+}
+
+// GetRoutingRule calls GET /internal/v1/projects/{project_id}/routing-rules/{routing_rule_id}.
+//
+// Read one routing rule.
+func (c *Client) GetRoutingRule(ctx context.Context, req GetRoutingRuleRequest) (*GetRoutingRuleResponse, error) {
+	return do[GetRoutingRuleResponse](ctx, c.rt, call{
+		Method: http.MethodGet,
+		Path:   "/internal/v1/projects/{project_id}/routing-rules/{routing_rule_id}",
 		Params: req,
 		Accept: "application/json",
 	})
@@ -698,6 +736,20 @@ func (c *Client) UpdateProjectToken(ctx context.Context, req UpdateProjectTokenR
 	})
 }
 
+// UpdateRoutingRule calls PUT /internal/v1/projects/{project_id}/routing-rules/{routing_rule_id}.
+//
+// Rewrite a routing rule. The whole routing rule is replaced by the body.
+func (c *Client) UpdateRoutingRule(ctx context.Context, req UpdateRoutingRuleRequest, body UpdateRoutingRuleBody) (*UpdateRoutingRuleResponse, error) {
+	return do[UpdateRoutingRuleResponse](ctx, c.rt, call{
+		Method:      http.MethodPut,
+		Path:        "/internal/v1/projects/{project_id}/routing-rules/{routing_rule_id}",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
 // UpdateSLOMonitor calls PUT /internal/v1/monitors/{project_id}/{monitor_id}/slo.
 //
 // Update a monitor that evaluates burn-rate rules over an SLO's error budget. A monitor
@@ -767,8 +819,7 @@ func (c *Client) ValidateAnomalyMonitorCreate(ctx context.Context, req ValidateA
 //
 // Answer what updating the monitor into an anomaly monitor with this body would store, or
 // the 400 the update would answer, and store nothing. The stored monitor bounds a kind
-// change and keeps the channel links the body omits, as on the update. It takes the project
-// read level.
+// change, as on the update. It takes the project read level.
 func (c *Client) ValidateAnomalyMonitorUpdate(ctx context.Context, req ValidateAnomalyMonitorUpdateRequest, body ValidateAnomalyMonitorUpdateBody) (*ValidateAnomalyMonitorUpdateResponse, error) {
 	return do[ValidateAnomalyMonitorUpdateResponse](ctx, c.rt, call{
 		Method:      http.MethodPost,
@@ -800,9 +851,8 @@ func (c *Client) ValidateErrorMonitorCreate(ctx context.Context, req ValidateErr
 // ValidateErrorMonitorUpdate calls POST /internal/v1/monitors/{project_id}/{monitor_id}/validate/error.
 //
 // Answer what updating the monitor into an error monitor with this body would store, or the
-// 400 the update would answer, and store nothing. The stored monitor bounds a kind change
-// and keeps the channel links the body omits, as on the update. It takes the project read
-// level.
+// 400 the update would answer, and store nothing. The stored monitor bounds a kind change,
+// as on the update. It takes the project read level.
 func (c *Client) ValidateErrorMonitorUpdate(ctx context.Context, req ValidateErrorMonitorUpdateRequest, body ValidateErrorMonitorUpdateBody) (*ValidateErrorMonitorUpdateResponse, error) {
 	return do[ValidateErrorMonitorUpdateResponse](ctx, c.rt, call{
 		Method:      http.MethodPost,
@@ -835,8 +885,7 @@ func (c *Client) ValidateForecastMonitorCreate(ctx context.Context, req Validate
 //
 // Answer what updating the monitor into a forecast monitor with this body would store, or
 // the 400 the update would answer, and store nothing. The stored monitor bounds a kind
-// change and keeps the channel links the body omits, as on the update. It takes the project
-// read level.
+// change, as on the update. It takes the project read level.
 func (c *Client) ValidateForecastMonitorUpdate(ctx context.Context, req ValidateForecastMonitorUpdateRequest, body ValidateForecastMonitorUpdateBody) (*ValidateForecastMonitorUpdateResponse, error) {
 	return do[ValidateForecastMonitorUpdateResponse](ctx, c.rt, call{
 		Method:      http.MethodPost,
@@ -868,9 +917,9 @@ func (c *Client) ValidateNotificationChannelCreate(ctx context.Context, req Vali
 // ValidateNotificationChannelUpdate calls POST /internal/v1/projects/{project_id}/notification-channels/{channel_id}/validate.
 //
 // Answer what updating the channel with this body would store, or the 400 the update would
-// answer, and store nothing. The stored channel fixes the type and keeps the monitor links
-// the body omits, as on the update. No test message is sent. It takes the project read
-// level.
+// answer, and store nothing. The stored channel fixes the type and keeps a secret the body
+// echoes as its mask, and the body's routing fields are accepted and ignored, as on the
+// update. No test message is sent. It takes the project read level.
 func (c *Client) ValidateNotificationChannelUpdate(ctx context.Context, req ValidateNotificationChannelUpdateRequest, body ValidateNotificationChannelUpdateBody) (*ValidateNotificationChannelUpdateResponse, error) {
 	return do[ValidateNotificationChannelUpdateResponse](ctx, c.rt, call{
 		Method:      http.MethodPost,
@@ -980,8 +1029,7 @@ func (c *Client) ValidateOutlierMonitorCreate(ctx context.Context, req ValidateO
 //
 // Answer what updating the monitor into an outlier monitor with this body would store, or
 // the 400 the update would answer, and store nothing. The stored monitor bounds a kind
-// change and keeps the channel links the body omits, as on the update. It takes the project
-// read level.
+// change, as on the update. It takes the project read level.
 func (c *Client) ValidateOutlierMonitorUpdate(ctx context.Context, req ValidateOutlierMonitorUpdateRequest, body ValidateOutlierMonitorUpdateBody) (*ValidateOutlierMonitorUpdateResponse, error) {
 	return do[ValidateOutlierMonitorUpdateResponse](ctx, c.rt, call{
 		Method:      http.MethodPost,
@@ -1089,6 +1137,41 @@ func (c *Client) ValidateProjectUpdate(ctx context.Context, req ValidateProjectU
 	})
 }
 
+// ValidateRoutingRuleCreate calls POST /internal/v1/projects/{project_id}/routing-rules/validate.
+//
+// Answer what creating a routing rule with this body would store, or the 400 the create
+// would answer, and store nothing. It checks what the create checks: the name, the scope
+// and its monitors of the project, the matchers, the expression, and the channels of the
+// project. Its id and its times are 0, since no routing rule was created. It takes the
+// project read level.
+func (c *Client) ValidateRoutingRuleCreate(ctx context.Context, req ValidateRoutingRuleCreateRequest, body ValidateRoutingRuleCreateBody) (*ValidateRoutingRuleCreateResponse, error) {
+	return do[ValidateRoutingRuleCreateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/projects/{project_id}/routing-rules/validate",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
+// ValidateRoutingRuleUpdate calls POST /internal/v1/projects/{project_id}/routing-rules/{routing_rule_id}/validate.
+//
+// Answer what updating the routing rule with this body would store, or the 400 the update
+// would answer, and store nothing. It checks what the update checks, as the create's
+// validate does. The answer carries the routing rule's id, and its times are 0, since
+// nothing was saved. It takes the project read level.
+func (c *Client) ValidateRoutingRuleUpdate(ctx context.Context, req ValidateRoutingRuleUpdateRequest, body ValidateRoutingRuleUpdateBody) (*ValidateRoutingRuleUpdateResponse, error) {
+	return do[ValidateRoutingRuleUpdateResponse](ctx, c.rt, call{
+		Method:      http.MethodPost,
+		Path:        "/internal/v1/projects/{project_id}/routing-rules/{routing_rule_id}/validate",
+		Params:      req,
+		Body:        body,
+		ContentType: "application/json",
+		Accept:      "application/json",
+	})
+}
+
 // ValidateSLOMonitorCreate calls POST /internal/v1/monitors/{project_id}/validate/slo.
 //
 // Answer what creating an SLO monitor with this body would store, or the 400 the create
@@ -1109,9 +1192,8 @@ func (c *Client) ValidateSLOMonitorCreate(ctx context.Context, req ValidateSLOMo
 // ValidateSLOMonitorUpdate calls POST /internal/v1/monitors/{project_id}/{monitor_id}/validate/slo.
 //
 // Answer what updating the monitor into an SLO monitor with this body would store, or the
-// 400 the update would answer, and store nothing. The stored monitor bounds a kind change
-// and keeps the channel links the body omits, as on the update. It takes the project read
-// level.
+// 400 the update would answer, and store nothing. The stored monitor bounds a kind change,
+// as on the update. It takes the project read level.
 func (c *Client) ValidateSLOMonitorUpdate(ctx context.Context, req ValidateSLOMonitorUpdateRequest, body ValidateSLOMonitorUpdateBody) (*ValidateSLOMonitorUpdateResponse, error) {
 	return do[ValidateSLOMonitorUpdateResponse](ctx, c.rt, call{
 		Method:      http.MethodPost,
@@ -1160,8 +1242,7 @@ func (c *Client) ValidateThresholdMonitorCreate(ctx context.Context, req Validat
 //
 // Answer what updating the monitor into a threshold monitor with this body would store, or
 // the 400 the update would answer, and store nothing. The stored monitor bounds a kind
-// change and keeps the channel links the body omits, as on the update. It takes the project
-// read level.
+// change, as on the update. It takes the project read level.
 func (c *Client) ValidateThresholdMonitorUpdate(ctx context.Context, req ValidateThresholdMonitorUpdateRequest, body ValidateThresholdMonitorUpdateBody) (*ValidateThresholdMonitorUpdateResponse, error) {
 	return do[ValidateThresholdMonitorUpdateResponse](ctx, c.rt, call{
 		Method:      http.MethodPost,

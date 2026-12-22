@@ -23,7 +23,6 @@ resource "uptrace_project" "test" {
 resource "uptrace_slack_channel" "test" {
   project_id  = uptrace_project.test.id
   name        = %q
-  priorities  = ["high"]
   auth_method = "webhook"
   webhook_url = %q
 }
@@ -46,8 +45,6 @@ func TestAccSlackChannel_webhook(t *testing.T) {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttrSet("uptrace_slack_channel.test", "id"),
 					resource.TestCheckResourceAttr("uptrace_slack_channel.test", "name", "acc-slack-webhook"),
-					resource.TestCheckResourceAttr("uptrace_slack_channel.test", "match_all", "true"),
-					resource.TestCheckResourceAttr("uptrace_slack_channel.test", "priorities.#", "1"),
 					resource.TestCheckResourceAttr("uptrace_slack_channel.test", "auth_method", "webhook"),
 					resource.TestCheckResourceAttr("uptrace_slack_channel.test", "webhook_url", webhookURL),
 					resource.TestCheckResourceAttrSet("uptrace_slack_channel.test", "status"),
@@ -89,7 +86,6 @@ resource "uptrace_project" "test" {
 resource "uptrace_slack_channel" "test" {
   project_id  = uptrace_project.test.id
   name        = %q
-  priorities  = ["high"]
   auth_method = "token"
   token       = %q
   channel     = %q

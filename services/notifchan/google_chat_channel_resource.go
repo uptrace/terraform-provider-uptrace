@@ -15,10 +15,11 @@ import (
 )
 
 var (
-	_ resource.Resource                = &GoogleChatChannelResource{}
-	_ resource.ResourceWithConfigure   = &GoogleChatChannelResource{}
-	_ resource.ResourceWithImportState = &GoogleChatChannelResource{}
-	_ resource.ResourceWithModifyPlan  = &GoogleChatChannelResource{}
+	_ resource.Resource                 = &GoogleChatChannelResource{}
+	_ resource.ResourceWithConfigure    = &GoogleChatChannelResource{}
+	_ resource.ResourceWithImportState  = &GoogleChatChannelResource{}
+	_ resource.ResourceWithUpgradeState = &GoogleChatChannelResource{}
+	_ resource.ResourceWithModifyPlan   = &GoogleChatChannelResource{}
 )
 
 type GoogleChatChannelResource struct {
@@ -30,15 +31,11 @@ func NewGoogleChatChannelResource() resource.Resource {
 }
 
 type googleChatChannelModel struct {
-	ID         types.String `tfsdk:"id"`
-	ProjectID  types.String `tfsdk:"project_id"`
-	Name       types.String `tfsdk:"name"`
-	Status     types.String `tfsdk:"status"`
-	MatchAll   types.Bool   `tfsdk:"match_all"`
-	Condition  types.String `tfsdk:"condition"`
-	RateLimit  types.Object `tfsdk:"rate_limit"`
-	Priorities types.List   `tfsdk:"priorities"`
-	MonitorIDs types.Set    `tfsdk:"monitor_ids"`
+	ID        types.String `tfsdk:"id"`
+	ProjectID types.String `tfsdk:"project_id"`
+	Name      types.String `tfsdk:"name"`
+	Status    types.String `tfsdk:"status"`
+	RateLimit types.Object `tfsdk:"rate_limit"`
 
 	WebhookURL types.String `tfsdk:"webhook_url"`
 }
@@ -64,7 +61,8 @@ func (r *GoogleChatChannelResource) Schema(_ context.Context, _ resource.SchemaR
 		Description: "Google Chat webhook URL.",
 	}
 	resp.Schema = schema.Schema{
-		Description: "Manages an Uptrace Google Chat notification channel.",
+		Version:     channelSchemaVersion,
+		Description: "Manages an Uptrace Google Chat notification channel. Requires an app version that serves `/internal/v1/projects/{project_id}/routing-rules`.",
 		Attributes:  attrs,
 	}
 }
@@ -142,8 +140,7 @@ func buildGoogleChatRequest(ctx context.Context, m *googleChatChannelModel) (*ch
 
 	body := &channelRequest{Type: "google_chat"}
 	diags.Append(buildSharedRequest(ctx, sharedFields{
-		Name: &m.Name, MatchAll: &m.MatchAll, Condition: &m.Condition, RateLimit: &m.RateLimit,
-		Priorities: &m.Priorities, MonitorIDs: &m.MonitorIDs,
+		Name: &m.Name, RateLimit: &m.RateLimit,
 	}, body)...)
 	if diags.HasError() {
 		return nil, diags
@@ -165,9 +162,7 @@ func applyGoogleChatToModel(ctx context.Context, ch *channelResponse, dst *googl
 	}
 
 	diags.Append(applyShared(ctx, ch, sharedFields{
-		ID: &dst.ID, Name: &dst.Name, Status: &dst.Status,
-		MatchAll: &dst.MatchAll, Condition: &dst.Condition, RateLimit: &dst.RateLimit,
-		Priorities: &dst.Priorities, MonitorIDs: &dst.MonitorIDs,
+		ID: &dst.ID, Name: &dst.Name, Status: &dst.Status, RateLimit: &dst.RateLimit,
 	})...)
 	if diags.HasError() {
 		return diags
@@ -185,4 +180,10 @@ func applyGoogleChatToModel(ctx context.Context, ch *channelResponse, dst *googl
 	dst.WebhookURL = tfutil.PreserveIfEmpty(p.WebhookURL, dst.WebhookURL)
 
 	return diags
+}
+
+// UpgradeState drops the routing attributes from a state that an earlier
+// version stored (channelStateUpgraders).
+func (r *GoogleChatChannelResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	return channelStateUpgraders()
 }

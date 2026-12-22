@@ -129,3 +129,15 @@ func ParseUint64(s string) error {
 	_, err := strconv.ParseUint(s, 10, 64)
 	return err
 }
+
+// CheckCanonicalID reports an error when text, the decimal spelling of id,
+// has a leading zero: the state writes id back without it, so the plan would
+// differ from the state after the apply (terraform:QS-1). The error names the
+// ID by what and says how to write it.
+func CheckCanonicalID(what string, id uint64, text string) error {
+	canonical := strconv.FormatUint(id, 10)
+	if canonical == text {
+		return nil
+	}
+	return fmt.Errorf("write %s %s as %q, with no leading zero, got %q", what, canonical, canonical, text)
+}

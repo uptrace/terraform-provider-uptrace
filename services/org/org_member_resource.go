@@ -178,11 +178,8 @@ func (r *OrgMemberResource) ValidateConfig(
 				fmt.Sprintf("a key of project_overrides is a project ID, got %q", key))
 			continue
 		}
-		// The state writes the key in decimal with no leading zero, so any
-		// other spelling would differ from the plan after the apply.
-		if canonical := strconv.FormatUint(projectID, 10); canonical != key {
-			resp.Diagnostics.AddAttributeError(at, "invalid project ID",
-				fmt.Sprintf("write project ID %s as %q, with no leading zero, got %q", canonical, canonical, key))
+		if err := tfutil.CheckCanonicalID("project ID", projectID, key); err != nil {
+			resp.Diagnostics.AddAttributeError(at, "invalid project ID", err.Error())
 			continue
 		}
 		level, ok := value.(types.String)

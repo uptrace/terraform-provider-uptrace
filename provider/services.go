@@ -8,6 +8,7 @@ import (
 	"github.com/uptrace/terraform/services/notifchan"
 	"github.com/uptrace/terraform/services/org"
 	"github.com/uptrace/terraform/services/project"
+	"github.com/uptrace/terraform/services/routingrule"
 	"github.com/uptrace/terraform/services/team"
 	"github.com/uptrace/terraform/services/user"
 )
@@ -25,6 +26,7 @@ var services = []ServiceRegistration{
 	notifchan.Registration{},
 	org.Registration{},
 	project.Registration{},
+	routingrule.Registration{},
 	team.Registration{},
 	user.Registration{},
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/stretchr/testify/require"
 
@@ -171,7 +172,6 @@ func testModel(t *testing.T, k *kind, params types.Object) *monitorModel {
 		Name:             types.StringValue("Dev: " + k.name),
 		Description:      types.StringNull(),
 		Tags:             types.SetNull(types.StringType),
-		ChannelIDs:       types.SetNull(types.StringType),
 		TrendAggFunc:     types.StringNull(),
 		TrendSensitivity: types.StringNull(),
 		RepeatInterval:   ri,
@@ -195,24 +195,10 @@ func TestRequestBody_survivesGeneratedRequest(t *testing.T) {
 			require.NoError(t, json.Unmarshal(body, &sent))
 			requireSameWire(t, "", sent, generatedRoundTrip(t, k.name, body))
 
-			require.NotContains(t, sent, "channelIds", "an unset channel_ids omits the key, which keeps the stored links")
 			require.Equal(t, map[string]any{"strategy": "fixed", "interval": float64(3_600_000)}, sent["repeatInterval"])
 			require.NotContains(t, sent, "type", "the route states the type; the body must not")
 		})
 	}
-}
-
-func TestRequestBody_emptyChannelIDsDetach(t *testing.T) {
-	k := kindByName(t, "threshold")
-	m := testModel(t, k, paramsFromServer(t, k))
-	m.ChannelIDs = types.SetValueMust(types.StringType, nil)
-
-	body, diags := (&monitorResource{kind: k}).requestBody(context.Background(), m, types.SetNull(types.StringType))
-	require.False(t, diags.HasError())
-	var sent map[string]any
-	require.NoError(t, json.Unmarshal(body, &sent))
-	require.Equal(t, []any{}, sent["channelIds"], "channel_ids = [] must send [] so the server detaches every channel")
-	require.Equal(t, []any{}, generatedRoundTrip(t, k.name, body)["channelIds"])
 }
 
 // TestRequestBody_tags pins when the body carries tags. A config that never set
@@ -325,14 +311,14 @@ func TestTagsAttribute_boundsCharactersNotBytes(t *testing.T) {
 // tags = ["payments", var.team] with var.team unset. requestBody cannot encode
 // one, so the plan has to refuse it; an unknown element still passes, since it
 // is only known at apply.
-func TestSetAttributes_refuseANullElement(t *testing.T) {
+func TestTags_refuseANullElement(t *testing.T) {
 	ctx := context.Background()
 	r := &monitorResource{kind: kindByName(t, "threshold")}
 	var schemaResp resource.SchemaResponse
 	r.Schema(ctx, resource.SchemaRequest{}, &schemaResp)
 	require.False(t, schemaResp.Diagnostics.HasError())
 
-	for _, name := range []string{"tags", "channel_ids"} {
+	for _, name := range []string{"tags"} {
 		attribute, ok := schemaResp.Schema.Attributes[name].(schema.SetAttribute)
 		require.True(t, ok, name)
 
@@ -463,7 +449,7 @@ func TestApply_keepsConfiguredSpellings(t *testing.T) {
 
 	server := map[string]any{
 		"id": 7, "type": "threshold", "name": "Dev: threshold", "description": "",
-		"status": "active", "channelIds": []any{}, "trendAggFunc": "sum", "trendSensitivity": "medium",
+		"status": "active", "trendAggFunc": "sum", "trendSensitivity": "medium",
 		"repeatInterval": map[string]any{"strategy": "fixed", "interval": 3_600_000},
 		"params":         json.RawMessage(serverParams["threshold"]),
 	}
@@ -471,7 +457,6 @@ func TestApply_keepsConfiguredSpellings(t *testing.T) {
 	require.False(t, diags.HasError(), "apply: %v", diags)
 
 	require.Equal(t, "7", m.ID.ValueString())
-	require.True(t, m.ChannelIDs.IsNull(), "no channel and none configured stays null")
 	require.True(t, m.Description.IsNull())
 	require.True(t, m.Tags.IsNull(), "no tag and none configured stays null")
 
@@ -498,7 +483,7 @@ func TestApply_tags(t *testing.T) {
 	ctx := context.Background()
 	server := map[string]any{
 		"id": 7, "type": "threshold", "name": "Dev: threshold", "description": "",
-		"tags": []any{"team:ui"}, "status": "active", "channelIds": []any{},
+		"tags": []any{"team:ui"}, "status": "active",
 		"trendAggFunc": "sum", "trendSensitivity": "medium",
 		"repeatInterval": map[string]any{"strategy": "fixed", "interval": 3_600_000},
 		"params":         json.RawMessage(serverParams["threshold"]),
@@ -633,7 +618,7 @@ func TestApply_takesAnOutOfBandQueryChange(t *testing.T) {
 	}
 	server := map[string]any{
 		"id": 7, "type": "threshold", "name": "Dev: threshold", "description": "",
-		"status": "active", "channelIds": []any{}, "trendAggFunc": "sum", "trendSensitivity": "medium",
+		"status": "active", "trendAggFunc": "sum", "trendSensitivity": "medium",
 		"repeatInterval": map[string]any{"strategy": "fixed", "interval": 3_600_000},
 		"params":         json.RawMessage(serverParams["threshold"]),
 	}
@@ -736,7 +721,7 @@ func TestRead_stateWithoutCanon(t *testing.T) {
 	ctx := context.Background()
 	server := map[string]any{
 		"id": 7, "type": "threshold", "name": "Dev: threshold", "description": "",
-		"status": "active", "channelIds": []any{}, "trendAggFunc": "sum", "trendSensitivity": "medium",
+		"status": "active", "trendAggFunc": "sum", "trendSensitivity": "medium",
 		"repeatInterval": map[string]any{"strategy": "fixed", "interval": 3_600_000},
 		"params":         json.RawMessage(serverParams["threshold"]),
 	}
@@ -796,4 +781,47 @@ func TestServerQueries(t *testing.T) {
 	got, err = serverQueries(json.RawMessage(`{"metrics": []}`))
 	require.NoError(t, err)
 	require.Equal(t, queryCanon{}, got)
+}
+
+// A state that v0.4.0 stored holds channel_ids, which version 1 removed. Every
+// monitor resource drops it, and the rest of the state reads under the current
+// schema as it was, so a configuration that only removes channel_ids plans no
+// change (terraform:TC-2).
+func TestUpgradeState_dropsChannelIDs(t *testing.T) {
+	ctx := context.Background()
+	for _, k := range kinds {
+		t.Run(k.name, func(t *testing.T) {
+			r := &monitorResource{kind: k}
+			var schemaResp resource.SchemaResponse
+			r.Schema(ctx, resource.SchemaRequest{}, &schemaResp)
+			require.Equal(t, int64(1), schemaResp.Schema.Version)
+
+			stored := map[string]any{}
+			for name := range schemaResp.Schema.Attributes {
+				stored[name] = nil
+			}
+			stored["id"] = "7"
+			stored["project_id"] = "21"
+			stored["name"] = "Dev: " + k.name
+			stored["channel_ids"] = []string{"3"}
+			raw, err := json.Marshal(stored)
+			require.NoError(t, err)
+
+			var resp resource.UpgradeStateResponse
+			r.UpgradeState(ctx)[0].StateUpgrader(ctx, resource.UpgradeStateRequest{
+				RawState: &tfprotov6.RawState{JSON: raw},
+			}, &resp)
+			require.False(t, resp.Diagnostics.HasError(), "unexpected errors: %v", resp.Diagnostics)
+
+			// The framework reads the upgraded state strictly, so a channel_ids
+			// left in it would fail here.
+			got, err := resp.DynamicValue.Unmarshal(schemaResp.Schema.Type().TerraformType(ctx))
+			require.NoError(t, err)
+			var attrs map[string]tftypes.Value
+			require.NoError(t, got.As(&attrs))
+			var name string
+			require.NoError(t, attrs["name"].As(&name))
+			require.Equal(t, "Dev: "+k.name, name)
+		})
+	}
 }

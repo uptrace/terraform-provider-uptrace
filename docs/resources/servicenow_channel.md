@@ -3,12 +3,12 @@
 page_title: "uptrace_servicenow_channel Resource - uptrace"
 subcategory: ""
 description: |-
-  Manages an Uptrace ServiceNow notification channel.
+  Manages an Uptrace ServiceNow notification channel. Requires an app version that serves /internal/v1/projects/{project_id}/routing-rules.
 ---
 
 # uptrace_servicenow_channel (Resource)
 
-Manages an Uptrace ServiceNow notification channel.
+Manages an Uptrace ServiceNow notification channel. Requires an app version that serves `/internal/v1/projects/{project_id}/routing-rules`.
 
 ## Example Usage
 
@@ -25,7 +25,6 @@ resource "uptrace_project" "example" {
 resource "uptrace_servicenow_channel" "example" {
   project_id = uptrace_project.example.id
   name       = "alerts-servicenow"
-  priorities = ["high"]
 
   url      = "https://instance.service-now.com"
   username = "alertuser"
@@ -45,7 +44,6 @@ resource "uptrace_servicenow_channel" "example" {
 
 - `name` (String) Human-readable channel name.
 - `password` (String, Sensitive) ServiceNow password.
-- `priorities` (List of String) Alert priorities to match. Valid values: info, low, medium, high.
 - `project_id` (String) Project ID this channel belongs to. Changing this forces recreation.
 - `url` (String, Sensitive) ServiceNow instance URL.
 - `username` (String) ServiceNow username.
@@ -55,12 +53,9 @@ resource "uptrace_servicenow_channel" "example" {
 - `assigned_to` (String) Assigned to user.
 - `caller_id` (String) Caller ID.
 - `category` (String) Incident category.
-- `condition` (String) Alert condition expression.
 - `due_date` (String) Due date.
 - `group` (String) Assignment group.
 - `impact` (String) Incident impact (1, 2, or 3).
-- `match_all` (Boolean) Match all monitors. If false, only the monitors in monitor_ids, or the monitors that name the channel in their channel_ids, route here.
-- `monitor_ids` (Set of String) Monitor IDs to match when match_all is false. Omit to leave the links alone, as when monitors name the channel in their channel_ids; set [] to detach every monitor.
 - `notify` (String) Notify setting (1 or 2).
 - `opened_by` (String) Opened by user.
 - `rate_limit` (Attributes) How many notifications the channel delivers. Omit it for the default limit: 100 notifications an hour with a burst of 20, or 30 an hour with a burst of 10 for an email channel. A notification past the limit is not sent and is not retried, except the resolve of an alert in an incident tool. (see [below for nested schema](#nestedatt--rate_limit))

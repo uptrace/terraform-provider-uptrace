@@ -23,7 +23,6 @@ resource "uptrace_project" "test" {
 resource "uptrace_pushover_channel" "test" {
   project_id = uptrace_project.test.id
   name       = %q
-  priorities = ["high"]
   token      = %q
   user_key   = %q
   priority   = 1

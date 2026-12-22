@@ -22,16 +22,11 @@ func idSet(ids ...string) types.Set {
 }
 
 func emailModel(everyone bool, teamIDs, userIDs types.Set) *emailChannelModel {
-	priorities, _ := types.ListValueFrom(context.Background(), types.StringType, []string{"high"})
 	return &emailChannelModel{
-		Name:       types.StringValue("acc"),
-		Priorities: priorities,
-		MatchAll:   types.BoolValue(true),
-		Condition:  types.StringNull(),
-		MonitorIDs: types.SetNull(types.StringType),
-		Everyone:   types.BoolValue(everyone),
-		TeamIDs:    teamIDs,
-		UserIDs:    userIDs,
+		Name:     types.StringValue("acc"),
+		Everyone: types.BoolValue(everyone),
+		TeamIDs:  teamIDs,
+		UserIDs:  userIDs,
 	}
 }
 

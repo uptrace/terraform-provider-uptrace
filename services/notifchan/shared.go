@@ -2,19 +2,14 @@ package notifchan
 
 import (
 	"context"
-	"fmt"
 	"strconv"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
-	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
-	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
-	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -24,8 +19,6 @@ import (
 	"github.com/uptrace/terraform/api"
 	"github.com/uptrace/terraform/tfutil"
 )
-
-var channelPriorities = []string{"info", "low", "medium", "high"}
 
 // rateLimitModes are the modes rate_limit states. The default is the absence
 // of rate_limit, so that a configuration that omits it brings the channel back
@@ -75,16 +68,6 @@ func sharedAttributes() map[string]schema.Attribute {
 			Computed:    true,
 			Description: "Channel status (delivering, paused, disabled, draft).",
 		},
-		"match_all": schema.BoolAttribute{
-			Optional:    true,
-			Computed:    true,
-			Default:     booldefault.StaticBool(true),
-			Description: "Match all monitors. If false, only the monitors in monitor_ids, or the monitors that name the channel in their channel_ids, route here.",
-		},
-		"condition": schema.StringAttribute{
-			Optional:    true,
-			Description: "Alert condition expression.",
-		},
 		"rate_limit": schema.SingleNestedAttribute{
 			Optional: true,
 			Description: "How many notifications the channel delivers. Omit it for the default " +
@@ -111,147 +94,32 @@ func sharedAttributes() map[string]schema.Attribute {
 			},
 			Validators: []validator.Object{rateLimitValidator{}},
 		},
-		"priorities": schema.ListAttribute{
-			Required:    true,
-			ElementType: types.StringType,
-			Description: "Alert priorities to match. Valid values: info, low, medium, high.",
-			Validators: []validator.List{
-				// OneOf skips a null element, which would be sent as "".
-				listvalidator.NoNullValues(),
-				listvalidator.ValueStringsAre(stringvalidator.OneOf(channelPriorities...)),
-			},
-		},
-		"monitor_ids": schema.SetAttribute{
-			Optional:    true,
-			ElementType: types.StringType,
-			Description: "Monitor IDs to match when match_all is false. Omit to leave the links alone, as when monitors name the channel in their channel_ids; set [] to detach every monitor.",
-			// A null element would reach buildSharedRequest as "", which does not parse.
-			Validators: []validator.Set{setvalidator.NoNullValues()},
-		},
 	}
 }
 
 // sharedFields is a pointer bundle each concrete-resource apply uses to write
 // shared fields from the API response into its flat model.
 type sharedFields struct {
-	ID         *types.String
-	Name       *types.String
-	Status     *types.String
-	MatchAll   *types.Bool
-	Condition  *types.String
-	RateLimit  *types.Object
-	Priorities *types.List
-	MonitorIDs *types.Set
+	ID        *types.String
+	Name      *types.String
+	Status    *types.String
+	RateLimit *types.Object
 }
 
 // applyShared writes channel fields common to every type from ch into f.
-// Priorities always round-trips; MonitorIDs preserves an explicit empty list.
 func applyShared(ctx context.Context, ch *channelResponse, f sharedFields) diag.Diagnostics {
-	var diags diag.Diagnostics
-
 	*f.ID = types.StringValue(strconv.FormatUint(ch.ID, 10))
 	*f.Name = types.StringValue(ch.Name)
 	*f.Status = types.StringValue(string(ch.Status))
-	*f.MatchAll = types.BoolValue(ch.MatchAll)
-
-	if ch.Condition != "" {
-		*f.Condition = types.StringValue(ch.Condition)
-	} else {
-		*f.Condition = types.StringNull()
-	}
-
-	diags.Append(applyRateLimit(ctx, ch.RateLimit, f.RateLimit)...)
-
-	if len(ch.Priorities) > 0 {
-		vals := make([]types.String, len(ch.Priorities))
-		for i, p := range ch.Priorities {
-			vals[i] = types.StringValue(string(p))
-		}
-		v, d := types.ListValueFrom(ctx, types.StringType, vals)
-		diags.Append(d...)
-		*f.Priorities = v
-	} else {
-		v, d := types.ListValueFrom(ctx, types.StringType, []types.String{})
-		diags.Append(d...)
-		*f.Priorities = v
-	}
-
-	// An unset monitor_ids does not manage the links (see buildSharedRequest),
-	// so it stays null whatever links the monitors declared.
-	if !f.MonitorIDs.IsNull() {
-		vals := make([]types.String, len(ch.MonitorIDs))
-		for i, id := range ch.MonitorIDs {
-			vals[i] = types.StringValue(strconv.FormatUint(id, 10))
-		}
-		v, d := types.SetValueFrom(ctx, types.StringType, vals)
-		diags.Append(d...)
-		*f.MonitorIDs = v
-	}
-
-	return diags
+	return applyRateLimit(ctx, ch.RateLimit, f.RateLimit)
 }
 
 // buildSharedRequest populates the non-params fields of a channel request
 // from the shared pointer bundle. Callers set Type and Params themselves.
 func buildSharedRequest(ctx context.Context, f sharedFields, body *channelRequest) diag.Diagnostics {
-	var diags diag.Diagnostics
-
 	body.Name = f.Name.ValueString()
-
-	if !f.MatchAll.IsNull() && !f.MatchAll.IsUnknown() {
-		v := f.MatchAll.ValueBool()
-		body.MatchAll = &v
-	}
-	// Always sent: the server keeps the stored condition when the key is
-	// absent and clears it on an empty string, so a condition removed from
-	// the configuration (a null plan) must send the empty string.
-	condition := ""
-	if !f.Condition.IsNull() && !f.Condition.IsUnknown() {
-		condition = f.Condition.ValueString()
-	}
-	body.Condition = &condition
-
-	rateLimit, d := buildRateLimit(ctx, *f.RateLimit)
-	diags.Append(d...)
-	if diags.HasError() {
-		return diags
-	}
+	rateLimit, diags := buildRateLimit(ctx, *f.RateLimit)
 	body.RateLimit = rateLimit
-
-	var priorities []types.String
-	diags.Append(f.Priorities.ElementsAs(ctx, &priorities, false)...)
-	if diags.HasError() {
-		return diags
-	}
-	for _, p := range priorities {
-		body.Priorities = append(body.Priorities, api.AlertPriority(p.ValueString()))
-	}
-
-	// A channel and a monitor share their links, and either side may declare
-	// them. An unset monitor_ids omits the key, which keeps the stored links, so a
-	// monitor's channel_ids can own them; a set one replaces them, [] included.
-	if !f.MonitorIDs.IsNull() && !f.MonitorIDs.IsUnknown() {
-		ids := []uint64{}
-		body.MonitorIDs = &ids
-		var monitorIDs []types.String
-		diags.Append(f.MonitorIDs.ElementsAs(ctx, &monitorIDs, false)...)
-		if diags.HasError() {
-			return diags
-		}
-		for _, id := range monitorIDs {
-			v, err := strconv.ParseUint(id.ValueString(), 10, 64)
-			if err != nil {
-				diags.AddAttributeError(
-					path.Root("monitor_ids"),
-					"invalid monitor_id",
-					fmt.Sprintf("expected a decimal integer, got %q: %s", id.ValueString(), err.Error()),
-				)
-				return diags
-			}
-			ids = append(ids, v)
-		}
-	}
-
 	return diags
 }
 
@@ -314,12 +182,24 @@ func rejectChannelType(expected string, ch *channelResponse, diags *diag.Diagnos
 	)
 }
 
-// importChannel accepts "<project_id>:<channel_id>". It sets monitor_ids to
-// an empty set, so the first read fills in the links the channel has.
+// importChannel accepts "<project_id>:<channel_id>".
 func importChannel(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	tfutil.ImportStateCompoundID(ctx, req, resp,
 		tfutil.ImportField{Name: "project_id", Parse: tfutil.ParseUint32},
 		tfutil.ImportField{Name: "channel_id", Parse: tfutil.ParseUint64},
 	)
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("monitor_ids"), types.SetValueMust(types.StringType, nil))...)
+}
+
+// channelSchemaVersion is the schema version of every channel resource.
+// Version 1 removed the routing attributes, which routing rules took over.
+const channelSchemaVersion = 1
+
+// channelStateUpgraders maps each earlier schema version of a channel
+// resource to the current one. A version 0 state, stored by v0.4.0 or older,
+// loses match_all, condition, priorities and monitor_ids. It keeps
+// terraform:TC-2.
+func channelStateUpgraders() map[int64]resource.StateUpgrader {
+	return map[int64]resource.StateUpgrader{
+		0: tfutil.DropAttributes("match_all", "condition", "priorities", "monitor_ids"),
+	}
 }

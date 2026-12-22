@@ -17,10 +17,11 @@ import (
 )
 
 var (
-	_ resource.Resource                = &PushoverChannelResource{}
-	_ resource.ResourceWithConfigure   = &PushoverChannelResource{}
-	_ resource.ResourceWithImportState = &PushoverChannelResource{}
-	_ resource.ResourceWithModifyPlan  = &PushoverChannelResource{}
+	_ resource.Resource                 = &PushoverChannelResource{}
+	_ resource.ResourceWithConfigure    = &PushoverChannelResource{}
+	_ resource.ResourceWithImportState  = &PushoverChannelResource{}
+	_ resource.ResourceWithUpgradeState = &PushoverChannelResource{}
+	_ resource.ResourceWithModifyPlan   = &PushoverChannelResource{}
 )
 
 type PushoverChannelResource struct {
@@ -32,15 +33,11 @@ func NewPushoverChannelResource() resource.Resource {
 }
 
 type pushoverChannelModel struct {
-	ID         types.String `tfsdk:"id"`
-	ProjectID  types.String `tfsdk:"project_id"`
-	Name       types.String `tfsdk:"name"`
-	Status     types.String `tfsdk:"status"`
-	MatchAll   types.Bool   `tfsdk:"match_all"`
-	Condition  types.String `tfsdk:"condition"`
-	RateLimit  types.Object `tfsdk:"rate_limit"`
-	Priorities types.List   `tfsdk:"priorities"`
-	MonitorIDs types.Set    `tfsdk:"monitor_ids"`
+	ID        types.String `tfsdk:"id"`
+	ProjectID types.String `tfsdk:"project_id"`
+	Name      types.String `tfsdk:"name"`
+	Status    types.String `tfsdk:"status"`
+	RateLimit types.Object `tfsdk:"rate_limit"`
 
 	Token    types.String `tfsdk:"token"`
 	UserKey  types.String `tfsdk:"user_key"`
@@ -85,7 +82,8 @@ func (r *PushoverChannelResource) Schema(_ context.Context, _ resource.SchemaReq
 		Description: "Notification sound.",
 	}
 	resp.Schema = schema.Schema{
-		Description: "Manages an Uptrace Pushover notification channel.",
+		Version:     channelSchemaVersion,
+		Description: "Manages an Uptrace Pushover notification channel. Requires an app version that serves `/internal/v1/projects/{project_id}/routing-rules`.",
 		Attributes:  attrs,
 	}
 }
@@ -163,8 +161,7 @@ func buildPushoverRequest(ctx context.Context, m *pushoverChannelModel) (*channe
 
 	body := &channelRequest{Type: "pushover"}
 	diags.Append(buildSharedRequest(ctx, sharedFields{
-		Name: &m.Name, MatchAll: &m.MatchAll, Condition: &m.Condition, RateLimit: &m.RateLimit,
-		Priorities: &m.Priorities, MonitorIDs: &m.MonitorIDs,
+		Name: &m.Name, RateLimit: &m.RateLimit,
 	}, body)...)
 	if diags.HasError() {
 		return nil, diags
@@ -197,9 +194,7 @@ func applyPushoverToModel(ctx context.Context, ch *channelResponse, dst *pushove
 	}
 
 	diags.Append(applyShared(ctx, ch, sharedFields{
-		ID: &dst.ID, Name: &dst.Name, Status: &dst.Status,
-		MatchAll: &dst.MatchAll, Condition: &dst.Condition, RateLimit: &dst.RateLimit,
-		Priorities: &dst.Priorities, MonitorIDs: &dst.MonitorIDs,
+		ID: &dst.ID, Name: &dst.Name, Status: &dst.Status, RateLimit: &dst.RateLimit,
 	})...)
 	if diags.HasError() {
 		return diags
@@ -222,4 +217,10 @@ func applyPushoverToModel(ctx context.Context, ch *channelResponse, dst *pushove
 	}
 
 	return diags
+}
+
+// UpgradeState drops the routing attributes from a state that an earlier
+// version stored (channelStateUpgraders).
+func (r *PushoverChannelResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	return channelStateUpgraders()
 }

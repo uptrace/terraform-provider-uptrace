@@ -21,6 +21,7 @@ var (
 	_ resource.Resource                   = &SlackChannelResource{}
 	_ resource.ResourceWithConfigure      = &SlackChannelResource{}
 	_ resource.ResourceWithImportState    = &SlackChannelResource{}
+	_ resource.ResourceWithUpgradeState   = &SlackChannelResource{}
 	_ resource.ResourceWithModifyPlan     = &SlackChannelResource{}
 	_ resource.ResourceWithValidateConfig = &SlackChannelResource{}
 )
@@ -36,15 +37,11 @@ func NewSlackChannelResource() resource.Resource {
 }
 
 type slackChannelModel struct {
-	ID         types.String `tfsdk:"id"`
-	ProjectID  types.String `tfsdk:"project_id"`
-	Name       types.String `tfsdk:"name"`
-	Status     types.String `tfsdk:"status"`
-	MatchAll   types.Bool   `tfsdk:"match_all"`
-	Condition  types.String `tfsdk:"condition"`
-	RateLimit  types.Object `tfsdk:"rate_limit"`
-	Priorities types.List   `tfsdk:"priorities"`
-	MonitorIDs types.Set    `tfsdk:"monitor_ids"`
+	ID        types.String `tfsdk:"id"`
+	ProjectID types.String `tfsdk:"project_id"`
+	Name      types.String `tfsdk:"name"`
+	Status    types.String `tfsdk:"status"`
+	RateLimit types.Object `tfsdk:"rate_limit"`
 
 	AuthMethod types.String `tfsdk:"auth_method"`
 	WebhookURL types.String `tfsdk:"webhook_url"`
@@ -89,7 +86,8 @@ func (r *SlackChannelResource) Schema(_ context.Context, _ resource.SchemaReques
 		Description: "Slack channel or user (required when auth_method is token).",
 	}
 	resp.Schema = schema.Schema{
-		Description: "Manages an Uptrace Slack notification channel.",
+		Version:     channelSchemaVersion,
+		Description: "Manages an Uptrace Slack notification channel. Requires an app version that serves `/internal/v1/projects/{project_id}/routing-rules`.",
 		Attributes:  attrs,
 	}
 }
@@ -189,8 +187,7 @@ func buildSlackRequest(ctx context.Context, m *slackChannelModel) (*channelReque
 
 	body := &channelRequest{Type: "slack"}
 	diags.Append(buildSharedRequest(ctx, sharedFields{
-		Name: &m.Name, MatchAll: &m.MatchAll, Condition: &m.Condition, RateLimit: &m.RateLimit,
-		Priorities: &m.Priorities, MonitorIDs: &m.MonitorIDs,
+		Name: &m.Name, RateLimit: &m.RateLimit,
 	}, body)...)
 	if diags.HasError() {
 		return nil, diags
@@ -219,9 +216,7 @@ func applySlackToModel(ctx context.Context, ch *channelResponse, dst *slackChann
 	}
 
 	diags.Append(applyShared(ctx, ch, sharedFields{
-		ID: &dst.ID, Name: &dst.Name, Status: &dst.Status,
-		MatchAll: &dst.MatchAll, Condition: &dst.Condition, RateLimit: &dst.RateLimit,
-		Priorities: &dst.Priorities, MonitorIDs: &dst.MonitorIDs,
+		ID: &dst.ID, Name: &dst.Name, Status: &dst.Status, RateLimit: &dst.RateLimit,
 	})...)
 	if diags.HasError() {
 		return diags
@@ -238,4 +233,10 @@ func applySlackToModel(ctx context.Context, ch *channelResponse, dst *slackChann
 	dst.Channel = tfutil.PreserveIfEmpty(p.Channel, dst.Channel)
 
 	return diags
+}
+
+// UpgradeState drops the routing attributes from a state that an earlier
+// version stored (channelStateUpgraders).
+func (r *SlackChannelResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	return channelStateUpgraders()
 }

@@ -17,7 +17,7 @@ import (
 func thresholdAnswer() string {
 	b, err := json.Marshal(map[string]any{"monitor": map[string]any{
 		"id": 0, "type": "threshold", "name": "Dev: threshold", "description": "",
-		"status": "active", "channelIds": []any{}, "trendAggFunc": "sum", "trendSensitivity": "medium",
+		"status": "active", "trendAggFunc": "sum", "trendSensitivity": "medium",
 		"repeatInterval": map[string]any{"strategy": "fixed", "interval": 3_600_000},
 		"params":         json.RawMessage(serverParams["threshold"]),
 	}})
@@ -126,7 +126,7 @@ func TestModifyPlan_validatesOnTheServer(t *testing.T) {
 	t.Run("a value still unknown asks nothing", func(t *testing.T) {
 		srv := validateServer(http.StatusBadRequest)
 		config := thresholdConfig(t)
-		config.ChannelIDs = types.SetUnknown(types.StringType)
+		config.Tags = types.SetUnknown(types.StringType)
 		diags := planWith(t, srv, true, nil, config)
 		require.False(t, diags.HasError(), "%v", diags)
 		require.Empty(t, srv.Paths())

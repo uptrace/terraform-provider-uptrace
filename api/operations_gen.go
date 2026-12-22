@@ -128,6 +128,18 @@ type CreateProjectTokenRequest struct {
 // CreateProjectTokenResponse is what CreateProjectToken answers with.
 type CreateProjectTokenResponse = ProjectTokenResponse
 
+// CreateRoutingRuleBody is the body CreateRoutingRule takes.
+type CreateRoutingRuleBody = RoutingRuleRequest
+
+// CreateRoutingRuleRequest holds the parameters CreateRoutingRule takes.
+type CreateRoutingRuleRequest struct {
+	// Uptrace project ID.
+	ProjectID uint32 `path:"project_id"`
+}
+
+// CreateRoutingRuleResponse is what CreateRoutingRule answers with.
+type CreateRoutingRuleResponse = RoutingRuleResponse
+
 // CreateSLOMonitorBody is the body CreateSLOMonitor takes.
 type CreateSLOMonitorBody = SLOMonitorRequest
 
@@ -218,6 +230,19 @@ type DeleteProjectTokenRequest struct {
 // DeleteProjectTokenResponse is what DeleteProjectToken answers with.
 type DeleteProjectTokenResponse = ProjectTokenResponse
 
+// DeleteRoutingRuleRequest holds the parameters DeleteRoutingRule takes.
+type DeleteRoutingRuleRequest struct {
+	// Uptrace project ID.
+	ProjectID uint32 `path:"project_id"`
+
+	// The routing rule's ID. The read is scoped to the project, so a routing rule of another
+	// project is not found.
+	RoutingRuleID uint64 `path:"routing_rule_id"`
+}
+
+// DeleteRoutingRuleResponse is what DeleteRoutingRule answers with.
+type DeleteRoutingRuleResponse = EmptyResponse
+
 // DeleteTeamRequest holds the parameters DeleteTeam takes.
 type DeleteTeamRequest struct {
 	// Organization ID.
@@ -307,6 +332,19 @@ type GetProjectTokenRequest struct {
 
 // GetProjectTokenResponse is what GetProjectToken answers with.
 type GetProjectTokenResponse = ProjectTokenResponse
+
+// GetRoutingRuleRequest holds the parameters GetRoutingRule takes.
+type GetRoutingRuleRequest struct {
+	// Uptrace project ID.
+	ProjectID uint32 `path:"project_id"`
+
+	// The routing rule's ID. The read is scoped to the project, so a routing rule of another
+	// project is not found.
+	RoutingRuleID uint64 `path:"routing_rule_id"`
+}
+
+// GetRoutingRuleResponse is what GetRoutingRule answers with.
+type GetRoutingRuleResponse = RoutingRuleResponse
 
 // GetTeamRequest holds the parameters GetTeam takes.
 type GetTeamRequest struct {
@@ -556,6 +594,22 @@ type UpdateProjectTokenRequest struct {
 
 // UpdateProjectTokenResponse is what UpdateProjectToken answers with.
 type UpdateProjectTokenResponse = ProjectTokenResponse
+
+// UpdateRoutingRuleBody is the body UpdateRoutingRule takes.
+type UpdateRoutingRuleBody = RoutingRuleRequest
+
+// UpdateRoutingRuleRequest holds the parameters UpdateRoutingRule takes.
+type UpdateRoutingRuleRequest struct {
+	// Uptrace project ID.
+	ProjectID uint32 `path:"project_id"`
+
+	// The routing rule's ID. The read is scoped to the project, so a routing rule of another
+	// project is not found.
+	RoutingRuleID uint64 `path:"routing_rule_id"`
+}
+
+// UpdateRoutingRuleResponse is what UpdateRoutingRule answers with.
+type UpdateRoutingRuleResponse = RoutingRuleResponse
 
 // UpdateSLOMonitorBody is the body UpdateSLOMonitor takes.
 type UpdateSLOMonitorBody = SLOMonitorRequest
@@ -880,6 +934,34 @@ type ValidateProjectUpdateRequest struct {
 
 // ValidateProjectUpdateResponse is what ValidateProjectUpdate answers with.
 type ValidateProjectUpdateResponse = OkResponse
+
+// ValidateRoutingRuleCreateBody is the body ValidateRoutingRuleCreate takes.
+type ValidateRoutingRuleCreateBody = RoutingRuleRequest
+
+// ValidateRoutingRuleCreateRequest holds the parameters ValidateRoutingRuleCreate takes.
+type ValidateRoutingRuleCreateRequest struct {
+	// Uptrace project ID.
+	ProjectID uint32 `path:"project_id"`
+}
+
+// ValidateRoutingRuleCreateResponse is what ValidateRoutingRuleCreate answers with.
+type ValidateRoutingRuleCreateResponse = RoutingRuleResponse
+
+// ValidateRoutingRuleUpdateBody is the body ValidateRoutingRuleUpdate takes.
+type ValidateRoutingRuleUpdateBody = RoutingRuleRequest
+
+// ValidateRoutingRuleUpdateRequest holds the parameters ValidateRoutingRuleUpdate takes.
+type ValidateRoutingRuleUpdateRequest struct {
+	// Uptrace project ID.
+	ProjectID uint32 `path:"project_id"`
+
+	// The routing rule's ID. The read is scoped to the project, so a routing rule of another
+	// project is not found.
+	RoutingRuleID uint64 `path:"routing_rule_id"`
+}
+
+// ValidateRoutingRuleUpdateResponse is what ValidateRoutingRuleUpdate answers with.
+type ValidateRoutingRuleUpdateResponse = RoutingRuleResponse
 
 // ValidateSLOMonitorCreateBody is the body ValidateSLOMonitorCreate takes.
 type ValidateSLOMonitorCreateBody = SLOMonitorRequest

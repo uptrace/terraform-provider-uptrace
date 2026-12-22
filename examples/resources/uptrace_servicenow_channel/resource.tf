@@ -10,7 +10,6 @@ resource "uptrace_project" "example" {
 resource "uptrace_servicenow_channel" "example" {
   project_id = uptrace_project.example.id
   name       = "alerts-servicenow"
-  priorities = ["high"]
 
   url      = "https://instance.service-now.com"
   username = "alertuser"

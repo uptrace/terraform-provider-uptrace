@@ -11,7 +11,6 @@ resource "uptrace_project" "example" {
 resource "uptrace_email_channel" "everyone" {
   project_id = uptrace_project.example.id
   name       = "alerts-email"
-  priorities = ["high"]
   everyone   = true
 }
 
@@ -30,6 +29,5 @@ resource "uptrace_team_project" "oncall" {
 resource "uptrace_email_channel" "oncall" {
   project_id = uptrace_project.example.id
   name       = "oncall-email"
-  priorities = ["high", "medium"]
   team_ids   = [uptrace_team.oncall.id]
 }

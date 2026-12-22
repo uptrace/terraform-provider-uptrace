@@ -17,10 +17,11 @@ import (
 )
 
 var (
-	_ resource.Resource                = &ServicenowChannelResource{}
-	_ resource.ResourceWithConfigure   = &ServicenowChannelResource{}
-	_ resource.ResourceWithImportState = &ServicenowChannelResource{}
-	_ resource.ResourceWithModifyPlan  = &ServicenowChannelResource{}
+	_ resource.Resource                 = &ServicenowChannelResource{}
+	_ resource.ResourceWithConfigure    = &ServicenowChannelResource{}
+	_ resource.ResourceWithImportState  = &ServicenowChannelResource{}
+	_ resource.ResourceWithUpgradeState = &ServicenowChannelResource{}
+	_ resource.ResourceWithModifyPlan   = &ServicenowChannelResource{}
 )
 
 var (
@@ -39,15 +40,11 @@ func NewServicenowChannelResource() resource.Resource {
 }
 
 type servicenowChannelModel struct {
-	ID         types.String `tfsdk:"id"`
-	ProjectID  types.String `tfsdk:"project_id"`
-	Name       types.String `tfsdk:"name"`
-	Status     types.String `tfsdk:"status"`
-	MatchAll   types.Bool   `tfsdk:"match_all"`
-	Condition  types.String `tfsdk:"condition"`
-	RateLimit  types.Object `tfsdk:"rate_limit"`
-	Priorities types.List   `tfsdk:"priorities"`
-	MonitorIDs types.Set    `tfsdk:"monitor_ids"`
+	ID        types.String `tfsdk:"id"`
+	ProjectID types.String `tfsdk:"project_id"`
+	Name      types.String `tfsdk:"name"`
+	Status    types.String `tfsdk:"status"`
+	RateLimit types.Object `tfsdk:"rate_limit"`
 
 	URL         types.String `tfsdk:"url"`
 	Username    types.String `tfsdk:"username"`
@@ -123,7 +120,8 @@ func (r *ServicenowChannelResource) Schema(_ context.Context, _ resource.SchemaR
 	attrs["due_date"] = schema.StringAttribute{Optional: true, Description: "Due date."}
 
 	resp.Schema = schema.Schema{
-		Description: "Manages an Uptrace ServiceNow notification channel.",
+		Version:     channelSchemaVersion,
+		Description: "Manages an Uptrace ServiceNow notification channel. Requires an app version that serves `/internal/v1/projects/{project_id}/routing-rules`.",
 		Attributes:  attrs,
 	}
 }
@@ -201,8 +199,7 @@ func buildServicenowRequest(ctx context.Context, m *servicenowChannelModel) (*ch
 
 	body := &channelRequest{Type: "servicenow"}
 	diags.Append(buildSharedRequest(ctx, sharedFields{
-		Name: &m.Name, MatchAll: &m.MatchAll, Condition: &m.Condition, RateLimit: &m.RateLimit,
-		Priorities: &m.Priorities, MonitorIDs: &m.MonitorIDs,
+		Name: &m.Name, RateLimit: &m.RateLimit,
 	}, body)...)
 	if diags.HasError() {
 		return nil, diags
@@ -239,9 +236,7 @@ func applyServicenowToModel(ctx context.Context, ch *channelResponse, dst *servi
 	}
 
 	diags.Append(applyShared(ctx, ch, sharedFields{
-		ID: &dst.ID, Name: &dst.Name, Status: &dst.Status,
-		MatchAll: &dst.MatchAll, Condition: &dst.Condition, RateLimit: &dst.RateLimit,
-		Priorities: &dst.Priorities, MonitorIDs: &dst.MonitorIDs,
+		ID: &dst.ID, Name: &dst.Name, Status: &dst.Status, RateLimit: &dst.RateLimit,
 	})...)
 	if diags.HasError() {
 		return diags
@@ -268,4 +263,10 @@ func applyServicenowToModel(ctx context.Context, ch *channelResponse, dst *servi
 	dst.DueDate = tfutil.StringFromPtr(&p.DueDate)
 
 	return diags
+}
+
+// UpgradeState drops the routing attributes from a state that an earlier
+// version stored (channelStateUpgraders).
+func (r *ServicenowChannelResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	return channelStateUpgraders()
 }

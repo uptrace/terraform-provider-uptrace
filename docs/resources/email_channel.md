@@ -3,12 +3,12 @@
 page_title: "uptrace_email_channel Resource - uptrace"
 subcategory: ""
 description: |-
-  Manages an Uptrace email notification channel. It addresses project members, not addresses: everyone, or the listed teams and users. Only members of the channel's project receive the email.
+  Manages an Uptrace email notification channel. It addresses project members, not addresses: everyone, or the listed teams and users. Only members of the channel's project receive the email. Requires an app version that serves /internal/v1/projects/{project_id}/routing-rules.
 ---
 
 # uptrace_email_channel (Resource)
 
-Manages an Uptrace email notification channel. It addresses project members, not addresses: everyone, or the listed teams and users. Only members of the channel's project receive the email.
+Manages an Uptrace email notification channel. It addresses project members, not addresses: everyone, or the listed teams and users. Only members of the channel's project receive the email. Requires an app version that serves `/internal/v1/projects/{project_id}/routing-rules`.
 
 ## Example Usage
 
@@ -26,7 +26,6 @@ resource "uptrace_project" "example" {
 resource "uptrace_email_channel" "everyone" {
   project_id = uptrace_project.example.id
   name       = "alerts-email"
-  priorities = ["high"]
   everyone   = true
 }
 
@@ -45,7 +44,6 @@ resource "uptrace_team_project" "oncall" {
 resource "uptrace_email_channel" "oncall" {
   project_id = uptrace_project.example.id
   name       = "oncall-email"
-  priorities = ["high", "medium"]
   team_ids   = [uptrace_team.oncall.id]
 }
 ```
@@ -56,15 +54,11 @@ resource "uptrace_email_channel" "oncall" {
 ### Required
 
 - `name` (String) Human-readable channel name.
-- `priorities` (List of String) Alert priorities to match. Valid values: info, low, medium, high.
 - `project_id` (String) Project ID this channel belongs to. Changing this forces recreation.
 
 ### Optional
 
-- `condition` (String) Alert condition expression.
 - `everyone` (Boolean) Email every member of the project, resolved on each delivery, so a later member is included. Conflicts with team_ids and user_ids.
-- `match_all` (Boolean) Match all monitors. If false, only the monitors in monitor_ids, or the monitors that name the channel in their channel_ids, route here.
-- `monitor_ids` (Set of String) Monitor IDs to match when match_all is false. Omit to leave the links alone, as when monitors name the channel in their channel_ids; set [] to detach every monitor.
 - `rate_limit` (Attributes) How many notifications the channel delivers. Omit it for the default limit: 100 notifications an hour with a burst of 20, or 30 an hour with a burst of 10 for an email channel. A notification past the limit is not sent and is not retried, except the resolve of an alert in an incident tool. (see [below for nested schema](#nestedatt--rate_limit))
 - `team_ids` (Set of String) IDs of the teams whose members get the email. Set everyone, or at least one of team_ids and user_ids.
 - `user_ids` (Set of String) IDs of the users who get the email. Set everyone, or at least one of team_ids and user_ids.

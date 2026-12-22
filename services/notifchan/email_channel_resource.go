@@ -22,6 +22,7 @@ var (
 	_ resource.Resource                   = &EmailChannelResource{}
 	_ resource.ResourceWithConfigure      = &EmailChannelResource{}
 	_ resource.ResourceWithImportState    = &EmailChannelResource{}
+	_ resource.ResourceWithUpgradeState   = &EmailChannelResource{}
 	_ resource.ResourceWithModifyPlan     = &EmailChannelResource{}
 	_ resource.ResourceWithValidateConfig = &EmailChannelResource{}
 )
@@ -35,15 +36,11 @@ func NewEmailChannelResource() resource.Resource {
 }
 
 type emailChannelModel struct {
-	ID         types.String `tfsdk:"id"`
-	ProjectID  types.String `tfsdk:"project_id"`
-	Name       types.String `tfsdk:"name"`
-	Status     types.String `tfsdk:"status"`
-	MatchAll   types.Bool   `tfsdk:"match_all"`
-	Condition  types.String `tfsdk:"condition"`
-	RateLimit  types.Object `tfsdk:"rate_limit"`
-	Priorities types.List   `tfsdk:"priorities"`
-	MonitorIDs types.Set    `tfsdk:"monitor_ids"`
+	ID        types.String `tfsdk:"id"`
+	ProjectID types.String `tfsdk:"project_id"`
+	Name      types.String `tfsdk:"name"`
+	Status    types.String `tfsdk:"status"`
+	RateLimit types.Object `tfsdk:"rate_limit"`
 
 	Everyone types.Bool `tfsdk:"everyone"`
 	TeamIDs  types.Set  `tfsdk:"team_ids"`
@@ -91,7 +88,8 @@ func (r *EmailChannelResource) Schema(_ context.Context, _ resource.SchemaReques
 		Description: "IDs of the users who get the email. Set everyone, or at least one of team_ids and user_ids.",
 	}
 	resp.Schema = schema.Schema{
-		Description: "Manages an Uptrace email notification channel. It addresses project members, not addresses: everyone, or the listed teams and users. Only members of the channel's project receive the email.",
+		Version:     channelSchemaVersion,
+		Description: "Manages an Uptrace email notification channel. It addresses project members, not addresses: everyone, or the listed teams and users. Only members of the channel's project receive the email. Requires an app version that serves `/internal/v1/projects/{project_id}/routing-rules`.",
 		Attributes:  attrs,
 	}
 }
@@ -203,8 +201,7 @@ func buildEmailRequest(ctx context.Context, m *emailChannelModel) (*channelReque
 
 	body := &channelRequest{Type: "email"}
 	diags.Append(buildSharedRequest(ctx, sharedFields{
-		Name: &m.Name, MatchAll: &m.MatchAll, Condition: &m.Condition, RateLimit: &m.RateLimit,
-		Priorities: &m.Priorities, MonitorIDs: &m.MonitorIDs,
+		Name: &m.Name, RateLimit: &m.RateLimit,
 	}, body)...)
 	if diags.HasError() {
 		return nil, diags
@@ -236,9 +233,7 @@ func applyEmailToModel(ctx context.Context, ch *channelResponse, dst *emailChann
 	}
 
 	diags.Append(applyShared(ctx, ch, sharedFields{
-		ID: &dst.ID, Name: &dst.Name, Status: &dst.Status,
-		MatchAll: &dst.MatchAll, Condition: &dst.Condition, RateLimit: &dst.RateLimit,
-		Priorities: &dst.Priorities, MonitorIDs: &dst.MonitorIDs,
+		ID: &dst.ID, Name: &dst.Name, Status: &dst.Status, RateLimit: &dst.RateLimit,
 	})...)
 	if diags.HasError() {
 		return diags
@@ -258,4 +253,10 @@ func applyEmailToModel(ctx context.Context, ch *channelResponse, dst *emailChann
 	dst.UserIDs = userIDs
 
 	return diags
+}
+
+// UpgradeState drops the routing attributes from a state that an earlier
+// version stored (channelStateUpgraders).
+func (r *EmailChannelResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	return channelStateUpgraders()
 }

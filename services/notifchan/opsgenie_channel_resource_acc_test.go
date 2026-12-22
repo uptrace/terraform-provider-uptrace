@@ -23,7 +23,6 @@ resource "uptrace_project" "test" {
 resource "uptrace_opsgenie_channel" "test" {
   project_id = uptrace_project.test.id
   name       = %q
-  priorities = ["high"]
   api_key    = %q
   priority   = %q
 }

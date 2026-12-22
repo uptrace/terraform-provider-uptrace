@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/stretchr/testify/require"
 
@@ -13,23 +12,18 @@ import (
 
 // webhookAnswer is a channel as the validate route answers it.
 const webhookAnswer = `{"channel": {"id": 0, "projectId": 21, "name": "hook", "status": "delivering",
-	"pausedUntil": 0, "error": "", "matchAll": true, "condition": "", "rateLimit": {"mode": "default"},
-	"priorities": ["high"], "monitorIds": [], "type": "webhook",
+	"pausedUntil": 0, "error": "", "rateLimit": {"mode": "default"}, "type": "webhook",
 	"params": {"authMethod": "none", "url": "https://hook.test", "payload": null}}}`
 
 func webhookPlan(name string) *webhookChannelModel {
 	return &webhookChannelModel{
-		ID:         types.StringNull(),
-		ProjectID:  types.StringValue("21"),
-		Name:       types.StringValue(name),
-		Status:     types.StringNull(),
-		MatchAll:   types.BoolValue(true),
-		Condition:  types.StringNull(),
-		RateLimit:  types.ObjectNull(rateLimitAttrTypes),
-		Priorities: types.ListValueMust(types.StringType, []attr.Value{types.StringValue("high")}),
-		MonitorIDs: types.SetNull(types.StringType),
-		URL:        types.StringValue("https://hook.test"),
-		Payload:    types.StringNull(),
+		ID:        types.StringNull(),
+		ProjectID: types.StringValue("21"),
+		Name:      types.StringValue(name),
+		Status:    types.StringNull(),
+		RateLimit: types.ObjectNull(rateLimitAttrTypes),
+		URL:       types.StringValue("https://hook.test"),
+		Payload:   types.StringNull(),
 	}
 }
 

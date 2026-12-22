@@ -181,6 +181,15 @@ func SetFromUint64s(ids []uint64) (types.Set, diag.Diagnostics) {
 	return types.SetValue(types.StringType, vals)
 }
 
+// NonNilStrings returns v, or an empty slice when v is nil, so the list or set
+// built from it is empty rather than null.
+func NonNilStrings(v []string) []string {
+	if v == nil {
+		return []string{}
+	}
+	return v
+}
+
 // SliceFromIntSet decodes a types.Set of string-encoded IDs into []int.
 // A non-decimal element emits an attribute diagnostic.
 func SliceFromIntSet(ctx context.Context, attrPath path.Path, s types.Set) ([]int, diag.Diagnostics) {

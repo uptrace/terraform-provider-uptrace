@@ -68,7 +68,6 @@ type monitorModel struct {
 	Name             types.String `tfsdk:"name"`
 	Description      types.String `tfsdk:"description"`
 	Tags             types.Set    `tfsdk:"tags"`
-	ChannelIDs       types.Set    `tfsdk:"channel_ids"`
 	TrendAggFunc     types.String `tfsdk:"trend_agg_func"`
 	TrendSensitivity types.String `tfsdk:"trend_sensitivity"`
 	RepeatInterval   types.Object `tfsdk:"repeat_interval"`
@@ -98,7 +97,6 @@ type monitorRequest struct {
 	Name             string              `json:"name"`
 	Description      *string             `json:"description,omitempty"`
 	Tags             *[]string           `json:"tags,omitzero"`
-	ChannelIDs       *[]uint64           `json:"channelIds,omitzero"`
 	RepeatInterval   *repeatIntervalJSON `json:"repeatInterval,omitempty"`
 	TrendAggFunc     *string             `json:"trendAggFunc,omitempty"`
 	TrendSensitivity *string             `json:"trendSensitivity,omitempty"`
@@ -114,7 +112,6 @@ type monitorResponse struct {
 	Description      string             `json:"description"`
 	Tags             []string           `json:"tags"`
 	Status           string             `json:"status"`
-	ChannelIDs       []uint64           `json:"channelIds"`
 	RepeatInterval   repeatIntervalJSON `json:"repeatInterval"`
 	TrendAggFunc     string             `json:"trendAggFunc"`
 	TrendSensitivity string             `json:"trendSensitivity"`
@@ -139,6 +136,7 @@ var (
 	_ resource.ResourceWithImportState    = &monitorResource{}
 	_ resource.ResourceWithValidateConfig = &monitorResource{}
 	_ resource.ResourceWithModifyPlan     = &monitorResource{}
+	_ resource.ResourceWithUpgradeState   = &monitorResource{}
 )
 
 func newResource(k *kind) func() resource.Resource {
@@ -151,6 +149,7 @@ func (r *monitorResource) Metadata(_ context.Context, req resource.MetadataReque
 
 func (r *monitorResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version:     schemaVersion,
 		Description: r.kind.description,
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
@@ -174,7 +173,7 @@ func (r *monitorResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 			"tags": schema.SetAttribute{
 				Optional:    true,
 				ElementType: types.StringType,
-				Description: "Tags the monitor is filed under, such as payments or team:backend. The monitor list filters by them, and a notification channel condition can test them (monitorTags). Omitted, the tags on the server are left as they are and not read; removing the attribute after it was set removes every tag, and so does tags = []. Requires an app version that serves `tags` on the monitor routes.",
+				Description: "Tags the monitor is filed under, such as payments or team:backend. The monitor list filters by them, and a routing rule can test them: the alert.monitor_tag key of a matcher, or monitorTags() in an expression. Omitted, the tags on the server are left as they are and not read; removing the attribute after it was set removes every tag, and so does tags = []. Requires an app version that serves `tags` on the monitor routes.",
 				Validators: []validator.Set{
 					setvalidator.SizeAtMost(maxTags),
 					// The string validators below skip a null element, and requestBody
@@ -185,13 +184,6 @@ func (r *monitorResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 						tagValidator{},
 					),
 				},
-			},
-			"channel_ids": schema.SetAttribute{
-				Optional:    true,
-				ElementType: types.StringType,
-				Description: "Notification channel IDs, such as uptrace_telegram_channel.id. Omit to leave the links alone, as when channels name the monitor in their monitor_ids; set [] to detach every channel.",
-				// requestBody cannot encode a null element.
-				Validators: []validator.Set{setvalidator.NoNullValues()},
 			},
 			"trend_agg_func": optionalComputedEnum(
 				"How a series' points combine into the trend an alert shows.", api.TrendAggFuncSum,
@@ -710,15 +702,25 @@ func (r *monitorResource) Delete(ctx context.Context, req resource.DeleteRequest
 	}
 }
 
-// ImportState accepts "<project_id>:<monitor_id>". It sets channel_ids to an
-// empty set, so the first read fills in the links the monitor has. tags stay
-// null, unmanaged until the config sets them.
+// ImportState accepts "<project_id>:<monitor_id>". tags stay null, unmanaged
+// until the config sets them.
 func (r *monitorResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	tfutil.ImportStateCompoundID(ctx, req, resp,
 		tfutil.ImportField{Name: "project_id", Parse: tfutil.ParseUint32},
 		tfutil.ImportField{Name: "monitor_id", Parse: tfutil.ParseUint64},
 	)
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("channel_ids"), types.SetValueMust(types.StringType, nil))...)
+}
+
+// schemaVersion is the schema version of every monitor resource. Version 1
+// removed channel_ids, which routing rules took over.
+const schemaVersion = 1
+
+// UpgradeState drops channel_ids from a version 0 state, stored by v0.4.0 or
+// older. It keeps terraform:TC-2.
+func (r *monitorResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	return map[int64]resource.StateUpgrader{
+		0: tfutil.DropAttributes("channel_ids"),
+	}
 }
 
 // maxTags and maxTagChars are the server's bounds on a monitor's tags, named as
@@ -758,14 +760,6 @@ func (tagValidator) ValidateString(_ context.Context, req validator.StringReques
 	}
 }
 
-// nonNilStrings keeps an empty set apart from a null one.
-func nonNilStrings(v []string) []string {
-	if v == nil {
-		return []string{}
-	}
-	return v
-}
-
 // requestBody encodes the plan as the JSON body of the type's routes.
 func (r *monitorResource) requestBody(ctx context.Context, m *monitorModel, priorTags types.Set) ([]byte, diag.Diagnostics) {
 	var diags diag.Diagnostics
@@ -792,25 +786,6 @@ func (r *monitorResource) requestBody(ctx context.Context, m *monitorModel, prio
 		body.Tags = &tags
 	case !priorTags.IsNull() && !priorTags.IsUnknown():
 		body.Tags = &[]string{}
-	}
-
-	// A monitor and a channel share their links, and either side may declare
-	// them. An unset channel_ids omits the key, which keeps the stored links, so
-	// a channel's monitor_ids can own them; a set one replaces them, [] included.
-	if !m.ChannelIDs.IsNull() && !m.ChannelIDs.IsUnknown() {
-		channelIDs := []uint64{}
-		body.ChannelIDs = &channelIDs
-		var ids []string
-		diags.Append(m.ChannelIDs.ElementsAs(ctx, &ids, false)...)
-		for _, s := range ids {
-			id, err := strconv.ParseUint(s, 10, 64)
-			if err != nil {
-				diags.AddAttributeError(path.Root("channel_ids"), "invalid channel ID",
-					fmt.Sprintf("expected a decimal integer, got %q", s))
-				continue
-			}
-			channelIDs = append(channelIDs, id)
-		}
 	}
 
 	if !m.RepeatInterval.IsNull() && !m.RepeatInterval.IsUnknown() {
@@ -889,27 +864,13 @@ func (r *monitorResource) apply(ctx context.Context, monitor any, m *monitorMode
 	// Unset tags are not managed (see requestBody), so they stay null whatever
 	// the monitor carries.
 	if !m.Tags.IsNull() {
-		v, d := types.SetValueFrom(ctx, types.StringType, nonNilStrings(mon.Tags))
+		v, d := types.SetValueFrom(ctx, types.StringType, tfutil.NonNilStrings(mon.Tags))
 		diags.Append(d...)
 		m.Tags = v
 	}
 	m.Status = types.StringValue(mon.Status)
 	m.TrendAggFunc = types.StringValue(mon.TrendAggFunc)
 	m.TrendSensitivity = types.StringValue(mon.TrendSensitivity)
-
-	// An unset channel_ids does not manage the links (see requestBody), so it
-	// stays null whatever links the channels declared.
-	if !m.ChannelIDs.IsNull() {
-		ids := make([]string, len(mon.ChannelIDs))
-		for i, id := range mon.ChannelIDs {
-			ids[i] = strconv.FormatUint(id, 10)
-		}
-		v, d := types.SetValueFrom(ctx, types.StringType, ids)
-		diags.Append(d...)
-		m.ChannelIDs = v
-	} else {
-		m.ChannelIDs = types.SetNull(types.StringType)
-	}
 
 	var prior repeatIntervalModel
 	if !m.RepeatInterval.IsNull() && !m.RepeatInterval.IsUnknown() {

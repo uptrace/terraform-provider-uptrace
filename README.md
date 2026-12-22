@@ -1,7 +1,7 @@
 # Terraform Provider for Uptrace
 
-Manage [Uptrace](https://uptrace.dev) organizations, projects, users, teams, monitors, and
-notification channels with Terraform.
+Manage [Uptrace](https://uptrace.dev) organizations, projects, users, teams, monitors,
+notification channels and routing rules with Terraform.
 
 ## Requirements
 
@@ -311,7 +311,8 @@ resource "uptrace_team_user" "owner_platform" {
 ### Notification channels
 
 Each notification-channel type is its own resource. All share a common set of fields plus
-type-specific configuration.
+type-specific configuration. A channel delivers the alerts that a routing rule
+([`uptrace_routing_rule`](#uptrace_routing_rule)) sends it, and no other.
 
 **Shared fields:**
 
@@ -319,10 +320,6 @@ type-specific configuration.
 |-------------|--------------|----------|-----------------------------------------------------------------------|
 | project_id  | string       | yes      | Project ID. Forces replacement on change.                             |
 | name        | string       | yes      | Channel name. Updatable.                                              |
-| priorities  | list(string) | yes      | Alert priorities to match: `info`, `low`, `medium`, `high`.          |
-| match_all   | bool         | no       | Defaults to `true`. Set `false` to restrict to `monitor_ids`.        |
-| monitor_ids | list(string) | no       | Read when `match_all = false`. Omit to leave the links alone; `[]` detaches every monitor. |
-| condition   | string       | no       | Alert condition expression.                                           |
 | id          | string       | computed |                                                                       |
 | status      | string       | computed | One of `delivering`, `paused`, `disabled`, `draft`.                  |
 
@@ -352,7 +349,6 @@ Import any channel: `terraform import uptrace_<type>_channel.x <project_id>:<cha
 resource "uptrace_slack_channel" "alerts" {
   project_id = uptrace_project.api.id
   name       = "alerts-slack"
-  priorities = ["high", "medium"]
 
   auth_method = "webhook"
   webhook_url = "https://hooks.slack.com/services/T00/B00/XXXX"
@@ -379,7 +375,6 @@ Each monitor type is its own resource, as each has its own API route and params:
 | project_id        | string      | yes      | Project ID. Forces replacement on change.                                   |
 | name              | string      | yes      | Monitor name; may hold template variables such as `{{ .Attrs.host_name }}`. |
 | description       | string      | no       | Alert description sent with each notification.                              |
-| channel_ids       | set(string) | no       | Notification channel IDs. Omit to leave the links alone; `[]` detaches every channel. |
 | trend_agg_func    | string      | no       | `sum`, `avg`, `median` or `last`. Server default when omitted.              |
 | trend_sensitivity | string      | no       | `very_low` to `very_high`. Server default when omitted.                     |
 | repeat_interval   | object      | no       | `{ strategy, interval, min, max }`: `default`, `fixed` (`interval`), `linear` or `exponential` (`min`, `max`). |
@@ -388,9 +383,8 @@ Each monitor type is its own resource, as each has its own API route and params:
 
 Durations are strings such as `"90s"`, `"5m"` or `"30d"`.
 
-A monitor and a channel share their links, so declare them on one side: a monitor's
-`channel_ids` or a channel's `monitor_ids` (with `match_all = false`). The side that leaves its
-list unset does not manage the links and shows no drift when the other side changes them.
+A monitor names no channel: a routing rule ([`uptrace_routing_rule`](#uptrace_routing_rule))
+chooses the channels its alerts are delivered to.
 
 **`params` of the metric-based monitors** (threshold, anomaly, outlier, forecast):
 
@@ -427,6 +421,159 @@ query; the next apply clears it.
 
 Import any monitor: `terraform import uptrace_<type>_monitor.x <project_id>:<monitor_id>`. Importing
 a monitor into the resource of another type fails and names the right one.
+
+### uptrace_routing_rule
+
+Delivers the events of the alerts it matches to notification channels. An alert matches when its
+monitor is in the rule's scope, it satisfies every one of its `matchers`, and the `expression` holds.
+Every rule that matches an alert delivers, so rules have no order. Requires an app version that
+serves `/internal/v1/projects/{project_id}/routing-rules`.
+
+| Field        | Type            | Required | Description                                                                 |
+|--------------|-----------------|----------|-----------------------------------------------------------------------------|
+| project_id   | string          | yes      | Project ID. Forces replacement on change.                                   |
+| name         | string          | yes      | Rule name. Updatable.                                                       |
+| all_monitors | bool            | no       | Put every monitor of the project in scope. Defaults to `false`.             |
+| monitor_ids  | set(string)     | no       | The monitors in scope: one at least when `all_monitors` is `false`, none when it is `true`. |
+| matchers     | list of objects | no       | `{ key, op, value }` matchers, combined as AND. Empty when omitted: no condition. |
+| channel_ids  | set(string)     | yes      | The channels to deliver to, such as `uptrace_slack_channel.x.id`: one at least. |
+| expression   | string          | no       | A condition over the monitor and the alert, tested after the matchers.      |
+| id           | string          | computed |                                                                             |
+
+A matcher reads `key`: `alert.priority`, `alert.monitor_tag`, `alert.type`, or the key of an
+alert attribute such as `service_name`. `op` is one of:
+
+| op                       | value                       | Holds when the alert                         |
+|--------------------------|-----------------------------|----------------------------------------------|
+| `=`, `!=`                | one value at least          | has, or has not, a value of the key in value |
+| `~`                      | one RE2 regular expression  | has a value of the key that matches it       |
+| `exists`, `not exists`   | none                        | has, or has not, a value of the key          |
+
+`alert.priority` takes `=` and `!=` with `info`, `low`, `medium` and `high`;
+`alert.type` takes `=` and `!=` with `threshold`, `anomaly`, `outlier`, `forecast`, `error` and
+`slo`; `alert.monitor_tag` takes every op but `~`. The `expression` is the language of the
+channel `condition` of v0.4.0, such as `"team:backend" in monitorTags()`.
+
+Import: `terraform import uptrace_routing_rule.x <project_id>:<routing_rule_id>`
+
+**Example -- page on the high alerts of one monitor:**
+
+```hcl
+resource "uptrace_routing_rule" "pager" {
+  project_id  = uptrace_project.api.id
+  name        = "Page on high API errors"
+  monitor_ids = [uptrace_error_monitor.api.id]
+
+  matchers = [
+    { key = "alert.priority", op = "=", value = ["high"] },
+  ]
+
+  channel_ids = [uptrace_pagerduty_channel.oncall.id]
+}
+```
+
+## Upgrading to v0.5.0
+
+v0.5.0 moves alert routing from the channels and the monitors to `uptrace_routing_rule`. It
+removes these attributes:
+
+- from each `uptrace_<type>_channel`: `priorities`, `match_all`, `monitor_ids` and `condition`;
+- from each `uptrace_<type>_monitor`: `channel_ids`.
+
+A configuration that still sets one fails with "Unsupported argument". The provider upgrades the
+state of each channel and monitor and drops the attributes from it, so once the configuration no
+longer sets them, the plan shows no change for those resources.
+
+Upgrade the app before the provider. v0.5.0 sends no `priorities` when it creates or updates a
+channel, and an app version that does not serve
+`/internal/v1/projects/{project_id}/routing-rules` refuses such a request.
+
+The app upgrade that brings routing rules converted the routing of each channel that could deliver
+something into a routing rule of its own, named as the channel: `match_all` became `all_monitors`, the channel's
+`monitor_ids` and the monitors whose `channel_ids` named it became `monitor_ids`, `priorities`
+became an `alert.priority` matcher, and `condition` became `expression`. Alerts keep reaching the
+same channels. To manage these rules with Terraform:
+
+1. Remove the routing attributes from the channels and the monitors.
+2. Write an `uptrace_routing_rule` for each converted rule, and import it rather than create a
+   new one: the converted rule keeps delivering what it matches, so a narrower rule beside it
+   would not narrow the delivery. `GET /internal/v1/projects/{project_id}/routing-rules` lists the
+   rules of a project with their IDs.
+3. Run `terraform plan` and check that it plans no change.
+
+A channel that named no priority, or that matched no monitor, delivered nothing, so the upgrade
+made no rule for it, and it still delivers nothing until a rule names it.
+
+**Example -- a channel of v0.4.0 and its configuration in v0.5.0:**
+
+```hcl
+# v0.4.0
+resource "uptrace_slack_channel" "alerts" {
+  project_id  = uptrace_project.api.id
+  name        = "alerts-slack"
+  priorities  = ["high", "medium"]
+  match_all   = false
+  monitor_ids = [uptrace_error_monitor.api.id]
+  condition   = "\"team:backend\" in monitorTags()"
+
+  auth_method = "webhook"
+  webhook_url = "https://hooks.slack.com/services/T00/B00/XXXX"
+}
+```
+
+```hcl
+# v0.5.0
+resource "uptrace_slack_channel" "alerts" {
+  project_id = uptrace_project.api.id
+  name       = "alerts-slack"
+
+  auth_method = "webhook"
+  webhook_url = "https://hooks.slack.com/services/T00/B00/XXXX"
+}
+
+resource "uptrace_routing_rule" "alerts" {
+  project_id  = uptrace_project.api.id
+  name        = "alerts-slack"
+  monitor_ids = [uptrace_error_monitor.api.id]
+  expression  = "\"team:backend\" in monitorTags()"
+
+  matchers = [
+    { key = "alert.priority", op = "=", value = ["high", "medium"] },
+  ]
+
+  channel_ids = [uptrace_slack_channel.alerts.id]
+}
+```
+
+```bash
+terraform import uptrace_routing_rule.alerts <project_id>:<routing_rule_id>
+```
+
+Until the provider's 1.0, the app accepts the routing attributes that v0.4.0 sends, but they route
+nothing: a save ignores them. The app answers them with values derived from the routing rules:
+
+- A channel's `match_all`, `monitor_ids`, `priorities` and `condition` come from its own routing
+  rule, the one the upgrade converted from the channel, and are `false` and empty for a channel
+  that has none.
+- A monitor's `channel_ids` lists the channels of the routing rules whose `monitor_ids` name the
+  monitor. A rule with `all_monitors` names no monitor, so it does not count.
+
+v0.4.0 compares these answers with the configuration. In the cases below it plans a change on every
+run, and the apply ends in "Provider produced inconsistent result after apply". Alerts still reach
+the channels they reached before; only the plan is wrong.
+
+- A monitor whose `channel_ids` names a channel that had `match_all = true`, the default. The
+  upgrade turned the channel into a rule with `all_monitors`, so the monitor reads back without the
+  channel. The same holds for a channel the upgrade made no rule for, and for a channel added to
+  `channel_ids` after the upgrade.
+- A channel that sets `monitor_ids` and keeps `match_all = true`. Its own routing rule covers every
+  monitor and names none, so the channel reads back an empty `monitor_ids`.
+- A channel whose own routing rule was edited, and a channel with no own routing rule that sets the
+  attributes.
+
+Upgrade the provider right after the app. To stay on v0.4.0 meanwhile, remove `channel_ids` from
+such a monitor and `monitor_ids` from such a channel: v0.4.0 reads nothing back into an attribute
+the configuration leaves out.
 
 ## Importing existing resources
 

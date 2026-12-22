@@ -23,7 +23,6 @@ resource "uptrace_project" "test" {
 resource "uptrace_mattermost_channel" "test" {
   project_id  = uptrace_project.test.id
   name        = %q
-  priorities  = ["high"]
   webhook_url = %q
 }
 `, orgName, projectName, channelName, webhookURL)

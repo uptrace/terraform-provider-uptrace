@@ -3,12 +3,12 @@
 page_title: "uptrace_alertmanager_channel Resource - uptrace"
 subcategory: ""
 description: |-
-  Manages an Uptrace Alertmanager notification channel.
+  Manages an Uptrace Alertmanager notification channel. Requires an app version that serves /internal/v1/projects/{project_id}/routing-rules.
 ---
 
 # uptrace_alertmanager_channel (Resource)
 
-Manages an Uptrace Alertmanager notification channel.
+Manages an Uptrace Alertmanager notification channel. Requires an app version that serves `/internal/v1/projects/{project_id}/routing-rules`.
 
 ## Example Usage
 
@@ -25,7 +25,6 @@ resource "uptrace_project" "example" {
 resource "uptrace_alertmanager_channel" "basic_auth" {
   project_id  = uptrace_project.example.id
   name        = "alerts-alertmanager-basic"
-  priorities  = ["high"]
   url         = "https://alertmanager.example.com/api/v2/alerts"
   auth_method = "basic_auth"
   username    = "probe"
@@ -35,7 +34,6 @@ resource "uptrace_alertmanager_channel" "basic_auth" {
 resource "uptrace_alertmanager_channel" "bearer" {
   project_id  = uptrace_project.example.id
   name        = "alerts-alertmanager-bearer"
-  priorities  = ["high"]
   url         = "https://alertmanager.example.com/api/v2/alerts"
   auth_method = "bearer"
   token       = "alertmanager-bearer-token"
@@ -48,16 +46,12 @@ resource "uptrace_alertmanager_channel" "bearer" {
 ### Required
 
 - `name` (String) Human-readable channel name.
-- `priorities` (List of String) Alert priorities to match. Valid values: info, low, medium, high.
 - `project_id` (String) Project ID this channel belongs to. Changing this forces recreation.
 - `url` (String) Alertmanager API endpoint URL.
 
 ### Optional
 
 - `auth_method` (String) Authentication method: none, basic_auth, or bearer.
-- `condition` (String) Alert condition expression.
-- `match_all` (Boolean) Match all monitors. If false, only the monitors in monitor_ids, or the monitors that name the channel in their channel_ids, route here.
-- `monitor_ids` (Set of String) Monitor IDs to match when match_all is false. Omit to leave the links alone, as when monitors name the channel in their channel_ids; set [] to detach every monitor.
 - `password` (String, Sensitive) Password for basic_auth.
 - `rate_limit` (Attributes) How many notifications the channel delivers. Omit it for the default limit: 100 notifications an hour with a burst of 20, or 30 an hour with a burst of 10 for an email channel. A notification past the limit is not sent and is not retried, except the resolve of an alert in an incident tool. (see [below for nested schema](#nestedatt--rate_limit))
 - `token` (String, Sensitive) Token for bearer auth.

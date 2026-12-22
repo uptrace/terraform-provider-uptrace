@@ -23,7 +23,6 @@ resource "uptrace_project" "test" {
 resource "uptrace_telegram_channel" "test" {
   project_id = uptrace_project.test.id
   name       = %q
-  priorities = ["high"]
   chat_id    = %d
 }
 `, orgName, projectName, channelName, chatID)

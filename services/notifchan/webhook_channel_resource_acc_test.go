@@ -24,7 +24,6 @@ resource "uptrace_project" "test" {
 resource "uptrace_webhook_channel" "test" {
   project_id = uptrace_project.test.id
   name       = %q
-  priorities = ["high"]
   url        = %q
 }
 `, orgName, projectName, channelName, webhookURL)
@@ -47,9 +46,6 @@ func TestAccWebhookChannel_basic(t *testing.T) {
 					resource.TestCheckResourceAttrSet("uptrace_webhook_channel.test", "id"),
 					resource.TestCheckResourceAttrSet("uptrace_webhook_channel.test", "project_id"),
 					resource.TestCheckResourceAttr("uptrace_webhook_channel.test", "name", "acc-webhook-basic"),
-					resource.TestCheckResourceAttr("uptrace_webhook_channel.test", "match_all", "true"),
-					resource.TestCheckResourceAttr("uptrace_webhook_channel.test", "priorities.#", "1"),
-					resource.TestCheckResourceAttr("uptrace_webhook_channel.test", "priorities.0", "high"),
 					resource.TestCheckResourceAttr("uptrace_webhook_channel.test", "url", webhookURL),
 					resource.TestCheckResourceAttrSet("uptrace_webhook_channel.test", "status"),
 				),
@@ -91,7 +87,6 @@ resource "uptrace_project" "test" {
 resource "uptrace_webhook_channel" "test" {
   project_id = uptrace_project.test.id
   name       = %q
-  priorities = ["high"]
   url        = %q
 
   payload = jsonencode({
@@ -164,9 +159,9 @@ func TestAccWebhookChannel_disappearsOutOfBand(t *testing.T) {
 }
 
 // TestAccWebhookChannel_refusedAtPlan pins the plan-time check against the
-// server's validate routes: a link to a monitor the project does not hold is a
-// rule only the server can check, and it fails the plan of an update, so no
-// apply starts.
+// server's validate routes: a URL whose scheme is not http or https is a rule
+// only the server checks, and it fails the plan of an update, so no apply
+// starts.
 func TestAccWebhookChannel_refusedAtPlan(t *testing.T) {
 	const (
 		orgName     = "acc-webhook-refused-org"
@@ -174,7 +169,7 @@ func TestAccWebhookChannel_refusedAtPlan(t *testing.T) {
 		webhookURL  = "https://example.com/alerts"
 	)
 	base := testAccWebhookChannelConfig(orgName, projectName, "acc-webhook-refused", webhookURL)
-	linked := fmt.Sprintf(`
+	refused := fmt.Sprintf(`
 resource "uptrace_org" "test" {
   name = %q
 }
@@ -185,14 +180,11 @@ resource "uptrace_project" "test" {
 }
 
 resource "uptrace_webhook_channel" "test" {
-  project_id  = uptrace_project.test.id
-  name        = "acc-webhook-refused"
-  priorities  = ["high"]
-  url         = %q
-  match_all   = false
-  monitor_ids = ["999999999"]
+  project_id = uptrace_project.test.id
+  name       = "acc-webhook-refused"
+  url        = "ftp://example.com/alerts"
 }
-`, orgName, projectName, webhookURL)
+`, orgName, projectName)
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testutil.PreCheck(t) },
@@ -200,7 +192,7 @@ resource "uptrace_webhook_channel" "test" {
 		CheckDestroy:             testAccCheckChannelDestroy(t, "uptrace_webhook_channel"),
 		Steps: []resource.TestStep{
 			{Config: base},
-			{Config: linked, PlanOnly: true, ExpectError: regexp.MustCompile(`refuses this webhook channel`)},
+			{Config: refused, PlanOnly: true, ExpectError: regexp.MustCompile(`refuses this webhook channel`)},
 			{Config: base, PlanOnly: true},
 		},
 	})

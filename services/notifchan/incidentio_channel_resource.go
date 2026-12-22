@@ -15,10 +15,11 @@ import (
 )
 
 var (
-	_ resource.Resource                = &IncidentioChannelResource{}
-	_ resource.ResourceWithConfigure   = &IncidentioChannelResource{}
-	_ resource.ResourceWithImportState = &IncidentioChannelResource{}
-	_ resource.ResourceWithModifyPlan  = &IncidentioChannelResource{}
+	_ resource.Resource                 = &IncidentioChannelResource{}
+	_ resource.ResourceWithConfigure    = &IncidentioChannelResource{}
+	_ resource.ResourceWithImportState  = &IncidentioChannelResource{}
+	_ resource.ResourceWithUpgradeState = &IncidentioChannelResource{}
+	_ resource.ResourceWithModifyPlan   = &IncidentioChannelResource{}
 )
 
 type IncidentioChannelResource struct {
@@ -30,15 +31,11 @@ func NewIncidentioChannelResource() resource.Resource {
 }
 
 type incidentioChannelModel struct {
-	ID         types.String `tfsdk:"id"`
-	ProjectID  types.String `tfsdk:"project_id"`
-	Name       types.String `tfsdk:"name"`
-	Status     types.String `tfsdk:"status"`
-	MatchAll   types.Bool   `tfsdk:"match_all"`
-	Condition  types.String `tfsdk:"condition"`
-	RateLimit  types.Object `tfsdk:"rate_limit"`
-	Priorities types.List   `tfsdk:"priorities"`
-	MonitorIDs types.Set    `tfsdk:"monitor_ids"`
+	ID        types.String `tfsdk:"id"`
+	ProjectID types.String `tfsdk:"project_id"`
+	Name      types.String `tfsdk:"name"`
+	Status    types.String `tfsdk:"status"`
+	RateLimit types.Object `tfsdk:"rate_limit"`
 
 	URL    types.String `tfsdk:"url"`
 	APIKey types.String `tfsdk:"api_key"`
@@ -69,7 +66,8 @@ func (r *IncidentioChannelResource) Schema(_ context.Context, _ resource.SchemaR
 		Description: "incident.io API key.",
 	}
 	resp.Schema = schema.Schema{
-		Description: "Manages an Uptrace incident.io notification channel.",
+		Version:     channelSchemaVersion,
+		Description: "Manages an Uptrace incident.io notification channel. Requires an app version that serves `/internal/v1/projects/{project_id}/routing-rules`.",
 		Attributes:  attrs,
 	}
 }
@@ -147,8 +145,7 @@ func buildIncidentioRequest(ctx context.Context, m *incidentioChannelModel) (*ch
 
 	body := &channelRequest{Type: "incidentio"}
 	diags.Append(buildSharedRequest(ctx, sharedFields{
-		Name: &m.Name, MatchAll: &m.MatchAll, Condition: &m.Condition, RateLimit: &m.RateLimit,
-		Priorities: &m.Priorities, MonitorIDs: &m.MonitorIDs,
+		Name: &m.Name, RateLimit: &m.RateLimit,
 	}, body)...)
 	if diags.HasError() {
 		return nil, diags
@@ -171,9 +168,7 @@ func applyIncidentioToModel(ctx context.Context, ch *channelResponse, dst *incid
 	}
 
 	diags.Append(applyShared(ctx, ch, sharedFields{
-		ID: &dst.ID, Name: &dst.Name, Status: &dst.Status,
-		MatchAll: &dst.MatchAll, Condition: &dst.Condition, RateLimit: &dst.RateLimit,
-		Priorities: &dst.Priorities, MonitorIDs: &dst.MonitorIDs,
+		ID: &dst.ID, Name: &dst.Name, Status: &dst.Status, RateLimit: &dst.RateLimit,
 	})...)
 	if diags.HasError() {
 		return diags
@@ -188,4 +183,10 @@ func applyIncidentioToModel(ctx context.Context, ch *channelResponse, dst *incid
 	dst.APIKey = tfutil.PreserveIfEmpty(p.APIKey, dst.APIKey)
 
 	return diags
+}
+
+// UpgradeState drops the routing attributes from a state that an earlier
+// version stored (channelStateUpgraders).
+func (r *IncidentioChannelResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	return channelStateUpgraders()
 }

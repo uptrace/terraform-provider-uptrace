@@ -3,12 +3,12 @@
 page_title: "uptrace_slack_channel Resource - uptrace"
 subcategory: ""
 description: |-
-  Manages an Uptrace Slack notification channel.
+  Manages an Uptrace Slack notification channel. Requires an app version that serves /internal/v1/projects/{project_id}/routing-rules.
 ---
 
 # uptrace_slack_channel (Resource)
 
-Manages an Uptrace Slack notification channel.
+Manages an Uptrace Slack notification channel. Requires an app version that serves `/internal/v1/projects/{project_id}/routing-rules`.
 
 ## Example Usage
 
@@ -25,7 +25,6 @@ resource "uptrace_project" "example" {
 resource "uptrace_slack_channel" "webhook" {
   project_id = uptrace_project.example.id
   name       = "alerts-slack-webhook"
-  priorities = ["high", "medium"]
 
   auth_method = "webhook"
   webhook_url = "https://hooks.slack.com/services/T00/B00/XXXX"
@@ -34,7 +33,6 @@ resource "uptrace_slack_channel" "webhook" {
 resource "uptrace_slack_channel" "bot" {
   project_id = uptrace_project.example.id
   name       = "alerts-slack-bot"
-  priorities = ["high"]
 
   auth_method = "token"
   token       = "xoxb-your-bot-token"
@@ -49,15 +47,11 @@ resource "uptrace_slack_channel" "bot" {
 
 - `auth_method` (String) Authentication method: webhook or token.
 - `name` (String) Human-readable channel name.
-- `priorities` (List of String) Alert priorities to match. Valid values: info, low, medium, high.
 - `project_id` (String) Project ID this channel belongs to. Changing this forces recreation.
 
 ### Optional
 
 - `channel` (String) Slack channel or user (required when auth_method is token).
-- `condition` (String) Alert condition expression.
-- `match_all` (Boolean) Match all monitors. If false, only the monitors in monitor_ids, or the monitors that name the channel in their channel_ids, route here.
-- `monitor_ids` (Set of String) Monitor IDs to match when match_all is false. Omit to leave the links alone, as when monitors name the channel in their channel_ids; set [] to detach every monitor.
 - `rate_limit` (Attributes) How many notifications the channel delivers. Omit it for the default limit: 100 notifications an hour with a burst of 20, or 30 an hour with a burst of 10 for an email channel. A notification past the limit is not sent and is not retried, except the resolve of an alert in an incident tool. (see [below for nested schema](#nestedatt--rate_limit))
 - `token` (String, Sensitive) Slack bot token (required when auth_method is token).
 - `webhook_url` (String, Sensitive) Slack webhook URL (required when auth_method is webhook).

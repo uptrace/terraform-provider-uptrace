@@ -1,16 +1,8 @@
-resource "uptrace_telegram_channel" "ops" {
-  project_id = uptrace_project.example.id
-  name       = "Ops"
-  priorities = ["info", "low", "medium", "high"]
-  chat_id    = -1001234567890
-}
-
 # Alert when a service stops sending runtime metrics: a crash, a crash loop,
 # or a deploy that never starts.
 resource "uptrace_threshold_monitor" "example" {
-  project_id  = uptrace_project.example.id
-  name        = "{{ .Attrs.service_name }} stopped reporting"
-  channel_ids = [uptrace_telegram_channel.ops.id]
+  project_id = uptrace_project.example.id
+  name       = "{{ .Attrs.service_name }} stopped reporting"
 
   params = {
     metrics         = [{ name = "go_goroutine_count", alias = "$goroutines" }]

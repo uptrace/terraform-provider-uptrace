@@ -23,7 +23,6 @@ resource "uptrace_project" "test" {
 resource "uptrace_incidentio_channel" "test" {
   project_id = uptrace_project.test.id
   name       = %q
-  priorities = ["high"]
   url        = %q
   api_key    = %q
 }

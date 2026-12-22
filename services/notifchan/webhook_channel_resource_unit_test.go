@@ -16,15 +16,10 @@ import (
 // --- builder ---
 
 func TestBuildWebhookRequest_withPayload(t *testing.T) {
-	priorities, _ := types.ListValueFrom(context.Background(), types.StringType, []string{"high"})
 	m := &webhookChannelModel{
-		Name:       types.StringValue("acc"),
-		Priorities: priorities,
-		MatchAll:   types.BoolValue(true),
-		Condition:  types.StringNull(),
-		MonitorIDs: types.SetNull(types.StringType),
-		URL:        types.StringValue("https://example.com/hook"),
-		Payload:    types.StringValue(`{"source":"uptrace","severity":"high"}`),
+		Name:    types.StringValue("acc"),
+		URL:     types.StringValue("https://example.com/hook"),
+		Payload: types.StringValue(`{"source":"uptrace","severity":"high"}`),
 	}
 	body, diags := buildWebhookRequest(context.Background(), m)
 	require.False(t, diags.HasError(), "unexpected errors: %v", diags)
@@ -36,15 +31,10 @@ func TestBuildWebhookRequest_withPayload(t *testing.T) {
 }
 
 func TestBuildWebhookRequest_invalidPayload(t *testing.T) {
-	priorities, _ := types.ListValueFrom(context.Background(), types.StringType, []string{"high"})
 	m := &webhookChannelModel{
-		Name:       types.StringValue("acc"),
-		Priorities: priorities,
-		MatchAll:   types.BoolValue(true),
-		Condition:  types.StringNull(),
-		MonitorIDs: types.SetNull(types.StringType),
-		URL:        types.StringValue("https://example.com/hook"),
-		Payload:    types.StringValue(`not-json`),
+		Name:    types.StringValue("acc"),
+		URL:     types.StringValue("https://example.com/hook"),
+		Payload: types.StringValue(`not-json`),
 	}
 	_, diags := buildWebhookRequest(context.Background(), m)
 	require.True(t, diags.HasError(), "invalid JSON payload must emit a diagnostic")

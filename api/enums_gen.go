@@ -28,6 +28,42 @@ func AbsentPointsValues() []AbsentPoints {
 	}
 }
 
+// How an alert matcher compares the alert's values of its key with its value. The operators
+// are the list filter's spellings, and the query language's for the regular expression, so
+// one vocabulary names each comparison over alerts.
+type AlertMatchOp string
+
+const (
+	// Holds when the alert has a value of the key that is one of the matcher's values.
+	AlertMatchOpEqual AlertMatchOp = "="
+
+	// Holds when the alert has no value of the key that is one of the matcher's values, so an
+	// alert without the key holds.
+	AlertMatchOpNotEqual AlertMatchOp = "!="
+
+	// Holds when a value of the key matches the matcher's one pattern, a regular expression in
+	// RE2 syntax.
+	AlertMatchOpRegexp AlertMatchOp = "~"
+
+	// Holds when the alert has a value of the key. It takes no value.
+	AlertMatchOpExists AlertMatchOp = "exists"
+
+	// Holds when the alert has no value of the key. It takes no value.
+	AlertMatchOpNotExists AlertMatchOp = "not exists"
+)
+
+// AlertMatchOpValues returns every AlertMatchOp the contract states, in the order it states
+// them.
+func AlertMatchOpValues() []AlertMatchOp {
+	return []AlertMatchOp{
+		AlertMatchOpEqual,
+		AlertMatchOpNotEqual,
+		AlertMatchOpRegexp,
+		AlertMatchOpExists,
+		AlertMatchOpNotExists,
+	}
+}
+
 // Alert priority level: how soon a person needs to act on what an alert shows. The levels
 // ascend in urgency from info to high.
 type AlertPriority string

@@ -18,10 +18,11 @@ import (
 )
 
 var (
-	_ resource.Resource                = &WebhookChannelResource{}
-	_ resource.ResourceWithConfigure   = &WebhookChannelResource{}
-	_ resource.ResourceWithImportState = &WebhookChannelResource{}
-	_ resource.ResourceWithModifyPlan  = &WebhookChannelResource{}
+	_ resource.Resource                 = &WebhookChannelResource{}
+	_ resource.ResourceWithConfigure    = &WebhookChannelResource{}
+	_ resource.ResourceWithImportState  = &WebhookChannelResource{}
+	_ resource.ResourceWithUpgradeState = &WebhookChannelResource{}
+	_ resource.ResourceWithModifyPlan   = &WebhookChannelResource{}
 )
 
 type WebhookChannelResource struct {
@@ -33,15 +34,11 @@ func NewWebhookChannelResource() resource.Resource {
 }
 
 type webhookChannelModel struct {
-	ID         types.String `tfsdk:"id"`
-	ProjectID  types.String `tfsdk:"project_id"`
-	Name       types.String `tfsdk:"name"`
-	Status     types.String `tfsdk:"status"`
-	MatchAll   types.Bool   `tfsdk:"match_all"`
-	Condition  types.String `tfsdk:"condition"`
-	RateLimit  types.Object `tfsdk:"rate_limit"`
-	Priorities types.List   `tfsdk:"priorities"`
-	MonitorIDs types.Set    `tfsdk:"monitor_ids"`
+	ID        types.String `tfsdk:"id"`
+	ProjectID types.String `tfsdk:"project_id"`
+	Name      types.String `tfsdk:"name"`
+	Status    types.String `tfsdk:"status"`
+	RateLimit types.Object `tfsdk:"rate_limit"`
 
 	URL     types.String `tfsdk:"url"`
 	Payload types.String `tfsdk:"payload"`
@@ -75,7 +72,8 @@ func (r *WebhookChannelResource) Schema(_ context.Context, _ resource.SchemaRequ
 		},
 	}
 	resp.Schema = schema.Schema{
-		Description: "Manages an Uptrace Webhook notification channel.",
+		Version:     channelSchemaVersion,
+		Description: "Manages an Uptrace Webhook notification channel. Requires an app version that serves `/internal/v1/projects/{project_id}/routing-rules`.",
 		Attributes:  attrs,
 	}
 }
@@ -153,8 +151,7 @@ func buildWebhookRequest(ctx context.Context, m *webhookChannelModel) (*channelR
 
 	body := &channelRequest{Type: "webhook"}
 	diags.Append(buildSharedRequest(ctx, sharedFields{
-		Name: &m.Name, MatchAll: &m.MatchAll, Condition: &m.Condition, RateLimit: &m.RateLimit,
-		Priorities: &m.Priorities, MonitorIDs: &m.MonitorIDs,
+		Name: &m.Name, RateLimit: &m.RateLimit,
 	}, body)...)
 	if diags.HasError() {
 		return nil, diags
@@ -184,9 +181,7 @@ func applyWebhookToModel(ctx context.Context, ch *channelResponse, dst *webhookC
 	}
 
 	diags.Append(applyShared(ctx, ch, sharedFields{
-		ID: &dst.ID, Name: &dst.Name, Status: &dst.Status,
-		MatchAll: &dst.MatchAll, Condition: &dst.Condition, RateLimit: &dst.RateLimit,
-		Priorities: &dst.Priorities, MonitorIDs: &dst.MonitorIDs,
+		ID: &dst.ID, Name: &dst.Name, Status: &dst.Status, RateLimit: &dst.RateLimit,
 	})...)
 	if diags.HasError() {
 		return diags
@@ -239,4 +234,10 @@ func payloadEquivalent(configured types.String, payload map[string]any) bool {
 		return true
 	}
 	return reflect.DeepEqual(decoded, payload)
+}
+
+// UpgradeState drops the routing attributes from a state that an earlier
+// version stored (channelStateUpgraders).
+func (r *WebhookChannelResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	return channelStateUpgraders()
 }

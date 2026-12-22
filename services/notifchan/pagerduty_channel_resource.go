@@ -17,10 +17,11 @@ import (
 )
 
 var (
-	_ resource.Resource                = &PagerdutyChannelResource{}
-	_ resource.ResourceWithConfigure   = &PagerdutyChannelResource{}
-	_ resource.ResourceWithImportState = &PagerdutyChannelResource{}
-	_ resource.ResourceWithModifyPlan  = &PagerdutyChannelResource{}
+	_ resource.Resource                 = &PagerdutyChannelResource{}
+	_ resource.ResourceWithConfigure    = &PagerdutyChannelResource{}
+	_ resource.ResourceWithImportState  = &PagerdutyChannelResource{}
+	_ resource.ResourceWithUpgradeState = &PagerdutyChannelResource{}
+	_ resource.ResourceWithModifyPlan   = &PagerdutyChannelResource{}
 )
 
 var pagerdutySeverities = []string{"critical", "error", "warning", "info"}
@@ -34,15 +35,11 @@ func NewPagerdutyChannelResource() resource.Resource {
 }
 
 type pagerdutyChannelModel struct {
-	ID         types.String `tfsdk:"id"`
-	ProjectID  types.String `tfsdk:"project_id"`
-	Name       types.String `tfsdk:"name"`
-	Status     types.String `tfsdk:"status"`
-	MatchAll   types.Bool   `tfsdk:"match_all"`
-	Condition  types.String `tfsdk:"condition"`
-	RateLimit  types.Object `tfsdk:"rate_limit"`
-	Priorities types.List   `tfsdk:"priorities"`
-	MonitorIDs types.Set    `tfsdk:"monitor_ids"`
+	ID        types.String `tfsdk:"id"`
+	ProjectID types.String `tfsdk:"project_id"`
+	Name      types.String `tfsdk:"name"`
+	Status    types.String `tfsdk:"status"`
+	RateLimit types.Object `tfsdk:"rate_limit"`
 
 	RoutingKey types.String `tfsdk:"routing_key"`
 	Severity   types.String `tfsdk:"severity"`
@@ -76,7 +73,8 @@ func (r *PagerdutyChannelResource) Schema(_ context.Context, _ resource.SchemaRe
 		},
 	}
 	resp.Schema = schema.Schema{
-		Description: "Manages an Uptrace PagerDuty notification channel.",
+		Version:     channelSchemaVersion,
+		Description: "Manages an Uptrace PagerDuty notification channel. Requires an app version that serves `/internal/v1/projects/{project_id}/routing-rules`.",
 		Attributes:  attrs,
 	}
 }
@@ -154,8 +152,7 @@ func buildPagerdutyRequest(ctx context.Context, m *pagerdutyChannelModel) (*chan
 
 	body := &channelRequest{Type: "pagerduty"}
 	diags.Append(buildSharedRequest(ctx, sharedFields{
-		Name: &m.Name, MatchAll: &m.MatchAll, Condition: &m.Condition, RateLimit: &m.RateLimit,
-		Priorities: &m.Priorities, MonitorIDs: &m.MonitorIDs,
+		Name: &m.Name, RateLimit: &m.RateLimit,
 	}, body)...)
 	if diags.HasError() {
 		return nil, diags
@@ -178,9 +175,7 @@ func applyPagerdutyToModel(ctx context.Context, ch *channelResponse, dst *pagerd
 	}
 
 	diags.Append(applyShared(ctx, ch, sharedFields{
-		ID: &dst.ID, Name: &dst.Name, Status: &dst.Status,
-		MatchAll: &dst.MatchAll, Condition: &dst.Condition, RateLimit: &dst.RateLimit,
-		Priorities: &dst.Priorities, MonitorIDs: &dst.MonitorIDs,
+		ID: &dst.ID, Name: &dst.Name, Status: &dst.Status, RateLimit: &dst.RateLimit,
 	})...)
 	if diags.HasError() {
 		return diags
@@ -195,4 +190,10 @@ func applyPagerdutyToModel(ctx context.Context, ch *channelResponse, dst *pagerd
 	dst.Severity = types.StringValue(string(p.Severity))
 
 	return diags
+}
+
+// UpgradeState drops the routing attributes from a state that an earlier
+// version stored (channelStateUpgraders).
+func (r *PagerdutyChannelResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	return channelStateUpgraders()
 }

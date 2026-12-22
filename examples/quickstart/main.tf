@@ -45,6 +45,17 @@ resource "uptrace_error_monitor" "log_errors" {
 resource "uptrace_webhook_channel" "alerts" {
   project_id = uptrace_project.api.id
   name       = "alerts-webhook"
-  priorities = ["high", "medium"]
   url        = var.webhook_url
+}
+
+resource "uptrace_routing_rule" "alerts" {
+  project_id   = uptrace_project.api.id
+  name         = "high and medium alerts"
+  all_monitors = true
+
+  matchers = [
+    { key = "alert.priority", op = "=", value = ["high", "medium"] },
+  ]
+
+  channel_ids = [uptrace_webhook_channel.alerts.id]
 }

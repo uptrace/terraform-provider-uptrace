@@ -3,12 +3,12 @@
 page_title: "uptrace_opsgenie_channel Resource - uptrace"
 subcategory: ""
 description: |-
-  Manages an Uptrace Opsgenie notification channel.
+  Manages an Uptrace Opsgenie notification channel. Requires an app version that serves /internal/v1/projects/{project_id}/routing-rules.
 ---
 
 # uptrace_opsgenie_channel (Resource)
 
-Manages an Uptrace Opsgenie notification channel.
+Manages an Uptrace Opsgenie notification channel. Requires an app version that serves `/internal/v1/projects/{project_id}/routing-rules`.
 
 ## Example Usage
 
@@ -25,7 +25,6 @@ resource "uptrace_project" "example" {
 resource "uptrace_opsgenie_channel" "example" {
   project_id = uptrace_project.example.id
   name       = "alerts-opsgenie"
-  priorities = ["high"]
   api_key    = "your-opsgenie-api-key"
   priority   = "P2"
 }
@@ -38,17 +37,13 @@ resource "uptrace_opsgenie_channel" "example" {
 
 - `api_key` (String, Sensitive) Opsgenie API key.
 - `name` (String) Human-readable channel name.
-- `priorities` (List of String) Alert priorities to match. Valid values: info, low, medium, high.
 - `priority` (String) Opsgenie alert priority (P1–P5).
 - `project_id` (String) Project ID this channel belongs to. Changing this forces recreation.
 
 ### Optional
 
 - `api_provider` (String) Alert API that receives the alerts: opsgenie (the default), jsm (Jira Service Management), or custom.
-- `condition` (String) Alert condition expression.
 - `endpoint` (String) Alert API URL. Required when api_provider is custom; leave unset for opsgenie and jsm.
-- `match_all` (Boolean) Match all monitors. If false, only the monitors in monitor_ids, or the monitors that name the channel in their channel_ids, route here.
-- `monitor_ids` (Set of String) Monitor IDs to match when match_all is false. Omit to leave the links alone, as when monitors name the channel in their channel_ids; set [] to detach every monitor.
 - `rate_limit` (Attributes) How many notifications the channel delivers. Omit it for the default limit: 100 notifications an hour with a burst of 20, or 30 an hour with a burst of 10 for an email channel. A notification past the limit is not sent and is not retried, except the resolve of an alert in an incident tool. (see [below for nested schema](#nestedatt--rate_limit))
 
 ### Read-Only

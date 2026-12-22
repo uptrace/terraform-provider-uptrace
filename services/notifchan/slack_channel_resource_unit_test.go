@@ -16,13 +16,8 @@ import (
 // --- builder ---
 
 func TestBuildSlackRequest_webhookAuth(t *testing.T) {
-	priorities, _ := types.ListValueFrom(context.Background(), types.StringType, []string{"high"})
 	m := &slackChannelModel{
 		Name:       types.StringValue("acc"),
-		Priorities: priorities,
-		MatchAll:   types.BoolValue(true),
-		Condition:  types.StringNull(),
-		MonitorIDs: types.SetNull(types.StringType),
 		AuthMethod: types.StringValue("webhook"),
 		WebhookURL: types.StringValue("https://hooks.slack.com/X"),
 		Token:      types.StringNull(),
@@ -42,13 +37,8 @@ func TestBuildSlackRequest_webhookAuth(t *testing.T) {
 }
 
 func TestBuildSlackRequest_tokenAuth(t *testing.T) {
-	priorities, _ := types.ListValueFrom(context.Background(), types.StringType, []string{"high"})
 	m := &slackChannelModel{
 		Name:       types.StringValue("acc"),
-		Priorities: priorities,
-		MatchAll:   types.BoolValue(true),
-		Condition:  types.StringNull(),
-		MonitorIDs: types.SetNull(types.StringType),
 		AuthMethod: types.StringValue("token"),
 		WebhookURL: types.StringNull(),
 		Token:      types.StringValue("xoxb-t"),

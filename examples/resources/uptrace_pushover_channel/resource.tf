@@ -10,7 +10,6 @@ resource "uptrace_project" "example" {
 resource "uptrace_pushover_channel" "example" {
   project_id = uptrace_project.example.id
   name       = "alerts-pushover"
-  priorities = ["high"]
   token      = "your-app-token"
   user_key   = "your-user-key"
   priority   = 1

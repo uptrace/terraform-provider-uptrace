@@ -2,6 +2,44 @@
 
 package api
 
+// One stored condition tested against an alert: the alert's values of key compared with
+// value by op. The list that holds the matcher decides what a matcher that cannot be
+// evaluated, such as one whose op this build does not know, does to the alert.
+type AlertMatcher struct {
+	// What the matcher reads: a pseudo key such as alert.priority or alert.monitor_tag, else
+	// the key of an alert attribute.
+	Key string `json:"key"`
+
+	// How the alert's values are compared with value, one of AlertMatchOp: of a pseudo key,
+	// one of those the matcherOps table of AlertAttrKey lists. A matcher stored by another
+	// build may hold an op this build does not know: a read serves it as stored, and a save
+	// that sends it back is refused.
+	Op string `json:"op"`
+
+	// What op compares with: the values of = and !=, the one pattern of ~. It is empty for
+	// exists and not exists.
+	Value []string `json:"value"`
+}
+
+// One condition tested against an alert, as a save sends it: the alert's values of key
+// compared with value by op. A pseudo key allows the operators the matcherOps table of
+// AlertAttrKey lists, and an attribute allows every one.
+type AlertMatcherInput struct {
+	// What the matcher reads: a pseudo key such as alert.priority or alert.monitor_tag, else
+	// the key of an alert attribute. It must not be empty.
+	Key string `json:"key"`
+
+	// How an alert matcher compares the alert's values of its key with its value. The
+	// operators are the list filter's spellings, and the query language's for the regular
+	// expression, so one vocabulary names each comparison over alerts.
+	Op AlertMatchOp `json:"op"`
+
+	// What op compares with: one value at least for = and !=, one pattern for ~, none for
+	// exists and not exists. A pseudo key accepts only its own values, such as a priority for
+	// alert.priority.
+	Value []string `json:"value"`
+}
+
 // Posts to an Alertmanager instance.
 type AlertmanagerChannel struct {
 	BaseNotificationChannel
@@ -16,14 +54,7 @@ type AlertmanagerChannel struct {
 // The body of a create or update for a channel of type alertmanager. Posts to an
 // Alertmanager instance.
 type AlertmanagerChannelRequest struct {
-	Name     string `json:"name"`
-	MatchAll *bool  `json:"matchAll,omitzero"`
-
-	// The monitors the channel delivers for. On an update the three states differ: omit it to
-	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all. An id named twice is linked once, and each entry counts toward the bound.
-	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
-	Condition  *string   `json:"condition,omitzero"`
+	Name string `json:"name"`
 
 	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
 	// that refills at perHour an hour. A notification past the limit is not sent and is not
@@ -33,8 +64,29 @@ type AlertmanagerChannelRequest struct {
 	// that takes every notification of a storm.
 	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
 
-	// Alert priorities this channel delivers. At least one is required.
-	Priorities []AlertPriority `json:"priorities"`
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MatchAll *bool `json:"matchAll,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Priorities []AlertPriority `json:"priorities,omitempty"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Condition *string `json:"condition,omitzero"`
 
 	// The transport this member is selected by.
 	Type NotificationChannelType `json:"type"`
@@ -128,9 +180,10 @@ type AnomalyMonitorRequest struct {
 	NotifyEveryoneByEmail *bool     `json:"notifyEveryoneByEmail,omitzero"`
 	TeamIDs               []uint64  `json:"teamIds,omitempty"`
 
-	// The notification channels the monitor names. On an update the three states differ: omit
-	// it to keep the stored links, send a list to replace them, and send an empty list to
-	// remove them all.
+	// Routing rules choose the channels a monitor's alerts reach. A value sent here is
+	// accepted and ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
 	ChannelIDs *[]uint64 `json:"channelIds,omitzero"`
 
 	// How often a firing alert repeats its notification. The strategy field says which member
@@ -287,7 +340,12 @@ type BaseMonitor struct {
 	// many of the check's series it accounts for. The raw form of the monitor's worded
 	// diagnostic.
 	CheckDiagnosis *CheckDiagnosis `json:"checkDiagnosis,omitzero"`
-	ChannelIDs     []uint64        `json:"channelIds"`
+
+	// The channels of the routing rules whose scope names the monitor, each once, in ID order.
+	// A routing rule that covers every monitor is not counted. Read the routing rules instead.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	ChannelIDs []uint64 `json:"channelIds"`
 
 	// How often a firing alert repeats its notification. The strategy field says which member
 	// applies, and each member carries the knobs that strategy reads.
@@ -344,9 +402,10 @@ type BaseMonitorRequest struct {
 	NotifyEveryoneByEmail bool      `json:"notifyEveryoneByEmail,omitzero"`
 	TeamIDs               []uint64  `json:"teamIds,omitempty"`
 
-	// The notification channels the monitor names. On an update the three states differ: omit
-	// it to keep the stored links, send a list to replace them, and send an empty list to
-	// remove them all.
+	// Routing rules choose the channels a monitor's alerts reach. A value sent here is
+	// accepted and ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
 	ChannelIDs *[]uint64 `json:"channelIds,omitzero"`
 
 	// How often a firing alert repeats its notification. The strategy field says which member
@@ -364,7 +423,8 @@ type BaseMonitorRequest struct {
 }
 
 // What every notification channel serves, whatever the transport. The type and the params
-// it selects are on the member.
+// it selects are on the member. The routing rules of the project choose the alerts a
+// channel delivers.
 type BaseNotificationChannel struct {
 	ID        uint64 `json:"id"`
 	ProjectID uint32 `json:"projectId"`
@@ -381,9 +441,7 @@ type BaseNotificationChannel struct {
 
 	// Why the channel was disabled, set alongside status=disabled when delivery fails
 	// irrecoverably. Empty for every other status.
-	Error     string `json:"error"`
-	MatchAll  bool   `json:"matchAll"`
-	Condition string `json:"condition"`
+	Error string `json:"error"`
 
 	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
 	// that refills at perHour an hour. A notification past the limit is not sent and is not
@@ -393,25 +451,38 @@ type BaseNotificationChannel struct {
 	// that takes every notification of a storm.
 	RateLimit NotificationChannelRateLimit `json:"rateLimit"`
 
-	// Alert priorities this channel delivers. At least one is required.
+	// Whether the channel's own routing rule covers every monitor: the routing rule the
+	// upgrade to routing rules converted from the channel, as it stands now. False when the
+	// channel has no routing rule of its own. Read the routing rules instead.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MatchAll bool `json:"matchAll"`
+
+	// The monitors in the scope of the channel's own routing rule, in ID order. Empty when the
+	// channel has no routing rule of its own. Read the routing rules instead.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MonitorIDs []uint64 `json:"monitorIds"`
+
+	// The values of the alert.priority = matcher of the channel's own routing rule, or every
+	// priority when it has none. Empty when the channel has no routing rule of its own. Read
+	// the routing rules instead.
+	//
+	// Deprecated: the contract marks this field deprecated.
 	Priorities []AlertPriority `json:"priorities"`
 
-	// The monitors the channel delivers for. Empty when matchAll is true.
-	MonitorIDs []uint64 `json:"monitorIds"`
+	// The expression of the channel's own routing rule. Empty when it has none, or when the
+	// channel has no routing rule of its own. Read the routing rules instead.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Condition string `json:"condition"`
 }
 
 // What every notification-channel create or update body states, whatever the transport. The
 // type and the params it selects are on the member. An update that omits rateLimit keeps
 // the stored one, and a create that omits it gets the default limit.
 type BaseNotificationChannelRequest struct {
-	Name     string `json:"name"`
-	MatchAll bool   `json:"matchAll,omitzero"`
-
-	// The monitors the channel delivers for. On an update the three states differ: omit it to
-	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all. An id named twice is linked once, and each entry counts toward the bound.
-	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
-	Condition  string    `json:"condition,omitzero"`
+	Name string `json:"name"`
 
 	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
 	// that refills at perHour an hour. A notification past the limit is not sent and is not
@@ -421,8 +492,29 @@ type BaseNotificationChannelRequest struct {
 	// that takes every notification of a storm.
 	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
 
-	// Alert priorities this channel delivers. At least one is required.
-	Priorities []AlertPriority `json:"priorities"`
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MatchAll bool `json:"matchAll,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Priorities []AlertPriority `json:"priorities,omitempty"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Condition string `json:"condition,omitzero"`
 }
 
 // Why a monitor's last check reached the status it did: the dominant blocking code and how
@@ -545,14 +637,7 @@ type EmailChannel struct {
 // The body of a create or update for a channel of type email. Email addresses people. Its
 // params name an audience of users and teams, resolved at delivery time.
 type EmailChannelRequest struct {
-	Name     string `json:"name"`
-	MatchAll *bool  `json:"matchAll,omitzero"`
-
-	// The monitors the channel delivers for. On an update the three states differ: omit it to
-	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all. An id named twice is linked once, and each entry counts toward the bound.
-	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
-	Condition  *string   `json:"condition,omitzero"`
+	Name string `json:"name"`
 
 	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
 	// that refills at perHour an hour. A notification past the limit is not sent and is not
@@ -562,8 +647,29 @@ type EmailChannelRequest struct {
 	// that takes every notification of a storm.
 	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
 
-	// Alert priorities this channel delivers. At least one is required.
-	Priorities []AlertPriority `json:"priorities"`
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MatchAll *bool `json:"matchAll,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Priorities []AlertPriority `json:"priorities,omitempty"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Condition *string `json:"condition,omitzero"`
 
 	// The transport this member is selected by.
 	Type NotificationChannelType `json:"type"`
@@ -660,9 +766,10 @@ type ErrorMonitorRequest struct {
 	NotifyEveryoneByEmail *bool     `json:"notifyEveryoneByEmail,omitzero"`
 	TeamIDs               []uint64  `json:"teamIds,omitempty"`
 
-	// The notification channels the monitor names. On an update the three states differ: omit
-	// it to keep the stored links, send a list to replace them, and send an empty list to
-	// remove them all.
+	// Routing rules choose the channels a monitor's alerts reach. A value sent here is
+	// accepted and ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
 	ChannelIDs *[]uint64 `json:"channelIds,omitzero"`
 
 	// How often a firing alert repeats its notification. The strategy field says which member
@@ -796,9 +903,10 @@ type ForecastMonitorRequest struct {
 	NotifyEveryoneByEmail *bool     `json:"notifyEveryoneByEmail,omitzero"`
 	TeamIDs               []uint64  `json:"teamIds,omitempty"`
 
-	// The notification channels the monitor names. On an update the three states differ: omit
-	// it to keep the stored links, send a list to replace them, and send an empty list to
-	// remove them all.
+	// Routing rules choose the channels a monitor's alerts reach. A value sent here is
+	// accepted and ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
 	ChannelIDs *[]uint64 `json:"channelIds,omitzero"`
 
 	// How often a firing alert repeats its notification. The strategy field says which member
@@ -902,14 +1010,7 @@ type GoogleChatChannel struct {
 // The body of a create or update for a channel of type google_chat. Delivers to a Google
 // Chat space over an incoming webhook.
 type GoogleChatChannelRequest struct {
-	Name     string `json:"name"`
-	MatchAll *bool  `json:"matchAll,omitzero"`
-
-	// The monitors the channel delivers for. On an update the three states differ: omit it to
-	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all. An id named twice is linked once, and each entry counts toward the bound.
-	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
-	Condition  *string   `json:"condition,omitzero"`
+	Name string `json:"name"`
 
 	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
 	// that refills at perHour an hour. A notification past the limit is not sent and is not
@@ -919,8 +1020,29 @@ type GoogleChatChannelRequest struct {
 	// that takes every notification of a storm.
 	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
 
-	// Alert priorities this channel delivers. At least one is required.
-	Priorities []AlertPriority `json:"priorities"`
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MatchAll *bool `json:"matchAll,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Priorities []AlertPriority `json:"priorities,omitempty"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Condition *string `json:"condition,omitzero"`
 
 	// The transport this member is selected by.
 	Type NotificationChannelType `json:"type"`
@@ -964,14 +1086,7 @@ type IncidentioChannel struct {
 // The body of a create or update for a channel of type incidentio. Raises an incident.io
 // alert.
 type IncidentioChannelRequest struct {
-	Name     string `json:"name"`
-	MatchAll *bool  `json:"matchAll,omitzero"`
-
-	// The monitors the channel delivers for. On an update the three states differ: omit it to
-	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all. An id named twice is linked once, and each entry counts toward the bound.
-	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
-	Condition  *string   `json:"condition,omitzero"`
+	Name string `json:"name"`
 
 	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
 	// that refills at perHour an hour. A notification past the limit is not sent and is not
@@ -981,8 +1096,29 @@ type IncidentioChannelRequest struct {
 	// that takes every notification of a storm.
 	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
 
-	// Alert priorities this channel delivers. At least one is required.
-	Priorities []AlertPriority `json:"priorities"`
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MatchAll *bool `json:"matchAll,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Priorities []AlertPriority `json:"priorities,omitempty"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Condition *string `json:"condition,omitzero"`
 
 	// The transport this member is selected by.
 	Type NotificationChannelType `json:"type"`
@@ -1048,14 +1184,7 @@ type MattermostChannel struct {
 // The body of a create or update for a channel of type mattermost. Delivers to Mattermost
 // over an incoming webhook.
 type MattermostChannelRequest struct {
-	Name     string `json:"name"`
-	MatchAll *bool  `json:"matchAll,omitzero"`
-
-	// The monitors the channel delivers for. On an update the three states differ: omit it to
-	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all. An id named twice is linked once, and each entry counts toward the bound.
-	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
-	Condition  *string   `json:"condition,omitzero"`
+	Name string `json:"name"`
 
 	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
 	// that refills at perHour an hour. A notification past the limit is not sent and is not
@@ -1065,8 +1194,29 @@ type MattermostChannelRequest struct {
 	// that takes every notification of a storm.
 	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
 
-	// Alert priorities this channel delivers. At least one is required.
-	Priorities []AlertPriority `json:"priorities"`
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MatchAll *bool `json:"matchAll,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Priorities []AlertPriority `json:"priorities,omitempty"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Condition *string `json:"condition,omitzero"`
 
 	// The transport this member is selected by.
 	Type NotificationChannelType `json:"type"`
@@ -1164,14 +1314,7 @@ type OpsgenieChannel struct {
 
 // The body of a create or update for a channel of type opsgenie. Raises an Opsgenie alert.
 type OpsgenieChannelRequest struct {
-	Name     string `json:"name"`
-	MatchAll *bool  `json:"matchAll,omitzero"`
-
-	// The monitors the channel delivers for. On an update the three states differ: omit it to
-	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all. An id named twice is linked once, and each entry counts toward the bound.
-	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
-	Condition  *string   `json:"condition,omitzero"`
+	Name string `json:"name"`
 
 	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
 	// that refills at perHour an hour. A notification past the limit is not sent and is not
@@ -1181,8 +1324,29 @@ type OpsgenieChannelRequest struct {
 	// that takes every notification of a storm.
 	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
 
-	// Alert priorities this channel delivers. At least one is required.
-	Priorities []AlertPriority `json:"priorities"`
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MatchAll *bool `json:"matchAll,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Priorities []AlertPriority `json:"priorities,omitempty"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Condition *string `json:"condition,omitzero"`
 
 	// The transport this member is selected by.
 	Type NotificationChannelType `json:"type"`
@@ -1544,9 +1708,10 @@ type OutlierMonitorRequest struct {
 	NotifyEveryoneByEmail *bool     `json:"notifyEveryoneByEmail,omitzero"`
 	TeamIDs               []uint64  `json:"teamIds,omitempty"`
 
-	// The notification channels the monitor names. On an update the three states differ: omit
-	// it to keep the stored links, send a list to replace them, and send an empty list to
-	// remove them all.
+	// Routing rules choose the channels a monitor's alerts reach. A value sent here is
+	// accepted and ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
 	ChannelIDs *[]uint64 `json:"channelIds,omitzero"`
 
 	// How often a firing alert repeats its notification. The strategy field says which member
@@ -1596,14 +1761,7 @@ type PagerdutyChannel struct {
 // The body of a create or update for a channel of type pagerduty. Raises a PagerDuty
 // incident through the Events API.
 type PagerdutyChannelRequest struct {
-	Name     string `json:"name"`
-	MatchAll *bool  `json:"matchAll,omitzero"`
-
-	// The monitors the channel delivers for. On an update the three states differ: omit it to
-	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all. An id named twice is linked once, and each entry counts toward the bound.
-	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
-	Condition  *string   `json:"condition,omitzero"`
+	Name string `json:"name"`
 
 	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
 	// that refills at perHour an hour. A notification past the limit is not sent and is not
@@ -1613,8 +1771,29 @@ type PagerdutyChannelRequest struct {
 	// that takes every notification of a storm.
 	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
 
-	// Alert priorities this channel delivers. At least one is required.
-	Priorities []AlertPriority `json:"priorities"`
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MatchAll *bool `json:"matchAll,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Priorities []AlertPriority `json:"priorities,omitempty"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Condition *string `json:"condition,omitzero"`
 
 	// The transport this member is selected by.
 	Type NotificationChannelType `json:"type"`
@@ -2012,14 +2191,7 @@ type PushoverChannel struct {
 // The body of a create or update for a channel of type pushover. Delivers a Pushover
 // notification.
 type PushoverChannelRequest struct {
-	Name     string `json:"name"`
-	MatchAll *bool  `json:"matchAll,omitzero"`
-
-	// The monitors the channel delivers for. On an update the three states differ: omit it to
-	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all. An id named twice is linked once, and each entry counts toward the bound.
-	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
-	Condition  *string   `json:"condition,omitzero"`
+	Name string `json:"name"`
 
 	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
 	// that refills at perHour an hour. A notification past the limit is not sent and is not
@@ -2029,8 +2201,29 @@ type PushoverChannelRequest struct {
 	// that takes every notification of a storm.
 	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
 
-	// Alert priorities this channel delivers. At least one is required.
-	Priorities []AlertPriority `json:"priorities"`
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MatchAll *bool `json:"matchAll,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Priorities []AlertPriority `json:"priorities,omitempty"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Condition *string `json:"condition,omitzero"`
 
 	// The transport this member is selected by.
 	Type NotificationChannelType `json:"type"`
@@ -2092,6 +2285,88 @@ type RetentionPolicy struct {
 
 	// Duration in milliseconds.
 	Profiles int64 `json:"profiles"`
+}
+
+// A project's filter over alerts, with the channels a matching alert's events are delivered
+// to. An alert matches when its monitor is in the routing rule's scope, it satisfies every
+// matcher, and the expression holds. Every routing rule that matches an alert delivers, so
+// routing rules have no order.
+type RoutingRule struct {
+	// The routing rule's ID.
+	ID uint64 `json:"id"`
+
+	// The project the routing rule is scoped to. Only that project's alerts, monitors and
+	// channels are considered.
+	ProjectID uint32 `json:"projectId"`
+
+	// The routing rule's name, as the editor shows it.
+	Name string `json:"name"`
+
+	// True to put every monitor's alerts in scope. When false, only alerts from monitorIds
+	// are.
+	AllMonitors bool `json:"allMonitors"`
+
+	// The monitors whose alerts are in scope, in ID order. It is empty while allMonitors is
+	// true. A stored routing rule may name none while allMonitors is false, and then matches
+	// no alert.
+	MonitorIDs []uint64 `json:"monitorIds"`
+
+	// The conditions the alert must satisfy, combined as AND. An empty list imposes no
+	// condition. A matcher that cannot be evaluated, such as one whose op this build does not
+	// know, holds, so the routing rule still delivers. A stored matcher this build cannot read
+	// is served with an empty key and an empty op, and a save that sends it back is refused.
+	Matchers []AlertMatcher `json:"matchers"`
+
+	// The channels a matching alert's events are delivered to, in ID order. A channel's delete
+	// takes it off, so a stored routing rule may name none.
+	ChannelIDs []uint64 `json:"channelIds"`
+
+	// An expr-lang condition the alert must satisfy as well, over the name and the tags of its
+	// monitor, its name and type, and its attributes, tested after the matchers. Empty means
+	// no expression. An expression that cannot be evaluated holds.
+	Expression string `json:"expression"`
+
+	// When the routing rule was created, in epoch milliseconds.
+	CreatedAt float64 `json:"createdAt"`
+
+	// When the routing rule was last changed, in epoch milliseconds.
+	UpdatedAt float64 `json:"updatedAt"`
+}
+
+// The body that creates a routing rule or rewrites one. A routing rule needs a scope and at
+// least one channel: with neither allMonitors nor a monitor it could never match, and with
+// no channel it would deliver nowhere.
+type RoutingRuleRequest struct {
+	// The routing rule's name. It must not be empty.
+	Name string `json:"name"`
+
+	// True to put every monitor's alerts in scope.
+	AllMonitors bool `json:"allMonitors"`
+
+	// The monitors whose alerts are in scope, each a monitor of the project. It must be empty
+	// when allMonitors is true, and name one monitor at least when it is false.
+	MonitorIDs []uint64 `json:"monitorIds"`
+
+	// The conditions to test, combined as AND. An empty list imposes no condition.
+	Matchers []AlertMatcherInput `json:"matchers"`
+
+	// The channels a matching alert's events are delivered to, each a channel of the project.
+	// It must name one channel at least.
+	ChannelIDs []uint64 `json:"channelIds"`
+
+	// An expr-lang condition the alert must satisfy as well, over the name and the tags of its
+	// monitor, its name and type, and its attributes, tested after the matchers. Empty means
+	// none. A save refuses one that does not compile.
+	Expression *string `json:"expression,omitzero"`
+}
+
+// The answer a routing-rule read, create or update serves.
+type RoutingRuleResponse struct {
+	// A project's filter over alerts, with the channels a matching alert's events are
+	// delivered to. An alert matches when its monitor is in the routing rule's scope, it
+	// satisfies every matcher, and the expression holds. Every routing rule that matches an
+	// alert delivers, so routing rules have no order.
+	RoutingRule RoutingRule `json:"routingRule"`
 }
 
 // The knobs an SLO rule of the budget_consumed kind reads. It fires when the share of the
@@ -2291,9 +2566,10 @@ type SLOMonitorRequest struct {
 	NotifyEveryoneByEmail *bool     `json:"notifyEveryoneByEmail,omitzero"`
 	TeamIDs               []uint64  `json:"teamIds,omitempty"`
 
-	// The notification channels the monitor names. On an update the three states differ: omit
-	// it to keep the stored links, send a list to replace them, and send an empty list to
-	// remove them all.
+	// Routing rules choose the channels a monitor's alerts reach. A value sent here is
+	// accepted and ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
 	ChannelIDs *[]uint64 `json:"channelIds,omitzero"`
 
 	// How often a firing alert repeats its notification. The strategy field says which member
@@ -2430,14 +2706,7 @@ type ServicenowChannel struct {
 // The body of a create or update for a channel of type servicenow. Opens a ServiceNow
 // incident through the Table API.
 type ServicenowChannelRequest struct {
-	Name     string `json:"name"`
-	MatchAll *bool  `json:"matchAll,omitzero"`
-
-	// The monitors the channel delivers for. On an update the three states differ: omit it to
-	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all. An id named twice is linked once, and each entry counts toward the bound.
-	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
-	Condition  *string   `json:"condition,omitzero"`
+	Name string `json:"name"`
 
 	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
 	// that refills at perHour an hour. A notification past the limit is not sent and is not
@@ -2447,8 +2716,29 @@ type ServicenowChannelRequest struct {
 	// that takes every notification of a storm.
 	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
 
-	// Alert priorities this channel delivers. At least one is required.
-	Priorities []AlertPriority `json:"priorities"`
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MatchAll *bool `json:"matchAll,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Priorities []AlertPriority `json:"priorities,omitempty"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Condition *string `json:"condition,omitzero"`
 
 	// The transport this member is selected by.
 	Type NotificationChannelType `json:"type"`
@@ -2504,14 +2794,7 @@ type SlackChannel struct {
 // The body of a create or update for a channel of type slack. Delivers to Slack, over an
 // incoming webhook or a bot token.
 type SlackChannelRequest struct {
-	Name     string `json:"name"`
-	MatchAll *bool  `json:"matchAll,omitzero"`
-
-	// The monitors the channel delivers for. On an update the three states differ: omit it to
-	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all. An id named twice is linked once, and each entry counts toward the bound.
-	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
-	Condition  *string   `json:"condition,omitzero"`
+	Name string `json:"name"`
 
 	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
 	// that refills at perHour an hour. A notification past the limit is not sent and is not
@@ -2521,8 +2804,29 @@ type SlackChannelRequest struct {
 	// that takes every notification of a storm.
 	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
 
-	// Alert priorities this channel delivers. At least one is required.
-	Priorities []AlertPriority `json:"priorities"`
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MatchAll *bool `json:"matchAll,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Priorities []AlertPriority `json:"priorities,omitempty"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Condition *string `json:"condition,omitzero"`
 
 	// The transport this member is selected by.
 	Type NotificationChannelType `json:"type"`
@@ -2615,14 +2919,7 @@ type TeamsChannel struct {
 // The body of a create or update for a channel of type teams. Delivers to Microsoft Teams
 // over an incoming webhook.
 type TeamsChannelRequest struct {
-	Name     string `json:"name"`
-	MatchAll *bool  `json:"matchAll,omitzero"`
-
-	// The monitors the channel delivers for. On an update the three states differ: omit it to
-	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all. An id named twice is linked once, and each entry counts toward the bound.
-	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
-	Condition  *string   `json:"condition,omitzero"`
+	Name string `json:"name"`
 
 	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
 	// that refills at perHour an hour. A notification past the limit is not sent and is not
@@ -2632,8 +2929,29 @@ type TeamsChannelRequest struct {
 	// that takes every notification of a storm.
 	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
 
-	// Alert priorities this channel delivers. At least one is required.
-	Priorities []AlertPriority `json:"priorities"`
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MatchAll *bool `json:"matchAll,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Priorities []AlertPriority `json:"priorities,omitempty"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Condition *string `json:"condition,omitzero"`
 
 	// The transport this member is selected by.
 	Type NotificationChannelType `json:"type"`
@@ -2661,14 +2979,7 @@ type TelegramChannel struct {
 // The body of a create or update for a channel of type telegram. Delivers to a Telegram
 // chat.
 type TelegramChannelRequest struct {
-	Name     string `json:"name"`
-	MatchAll *bool  `json:"matchAll,omitzero"`
-
-	// The monitors the channel delivers for. On an update the three states differ: omit it to
-	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all. An id named twice is linked once, and each entry counts toward the bound.
-	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
-	Condition  *string   `json:"condition,omitzero"`
+	Name string `json:"name"`
 
 	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
 	// that refills at perHour an hour. A notification past the limit is not sent and is not
@@ -2678,8 +2989,29 @@ type TelegramChannelRequest struct {
 	// that takes every notification of a storm.
 	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
 
-	// Alert priorities this channel delivers. At least one is required.
-	Priorities []AlertPriority `json:"priorities"`
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MatchAll *bool `json:"matchAll,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Priorities []AlertPriority `json:"priorities,omitempty"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Condition *string `json:"condition,omitzero"`
 
 	// The transport this member is selected by.
 	Type NotificationChannelType `json:"type"`
@@ -2771,9 +3103,10 @@ type ThresholdMonitorRequest struct {
 	NotifyEveryoneByEmail *bool     `json:"notifyEveryoneByEmail,omitzero"`
 	TeamIDs               []uint64  `json:"teamIds,omitempty"`
 
-	// The notification channels the monitor names. On an update the three states differ: omit
-	// it to keep the stored links, send a list to replace them, and send an empty list to
-	// remove them all.
+	// Routing rules choose the channels a monitor's alerts reach. A value sent here is
+	// accepted and ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
 	ChannelIDs *[]uint64 `json:"channelIds,omitzero"`
 
 	// How often a firing alert repeats its notification. The strategy field says which member
@@ -2872,14 +3205,7 @@ type WebhookChannel struct {
 // The body of a create or update for a channel of type webhook. Posts the alert to a URL
 // the project owns.
 type WebhookChannelRequest struct {
-	Name     string `json:"name"`
-	MatchAll *bool  `json:"matchAll,omitzero"`
-
-	// The monitors the channel delivers for. On an update the three states differ: omit it to
-	// keep the stored links, send a list to replace them, and send an empty list to remove
-	// them all. An id named twice is linked once, and each entry counts toward the bound.
-	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
-	Condition  *string   `json:"condition,omitzero"`
+	Name string `json:"name"`
 
 	// How many notifications a channel delivers. The limit is a token bucket of burst tokens
 	// that refills at perHour an hour. A notification past the limit is not sent and is not
@@ -2889,8 +3215,29 @@ type WebhookChannelRequest struct {
 	// that takes every notification of a storm.
 	RateLimit *NotificationChannelRateLimit `json:"rateLimit,omitzero"`
 
-	// Alert priorities this channel delivers. At least one is required.
-	Priorities []AlertPriority `json:"priorities"`
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MatchAll *bool `json:"matchAll,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	MonitorIDs *[]uint64 `json:"monitorIds,omitzero"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Priorities []AlertPriority `json:"priorities,omitempty"`
+
+	// Routing rules choose the alerts a channel delivers. A value sent here is accepted and
+	// ignored, so a client written before routing rules still saves.
+	//
+	// Deprecated: the contract marks this field deprecated.
+	Condition *string `json:"condition,omitzero"`
 
 	// The transport this member is selected by.
 	Type NotificationChannelType `json:"type"`

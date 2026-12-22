@@ -18,10 +18,11 @@ import (
 )
 
 var (
-	_ resource.Resource                = &OpsgenieChannelResource{}
-	_ resource.ResourceWithConfigure   = &OpsgenieChannelResource{}
-	_ resource.ResourceWithImportState = &OpsgenieChannelResource{}
-	_ resource.ResourceWithModifyPlan  = &OpsgenieChannelResource{}
+	_ resource.Resource                 = &OpsgenieChannelResource{}
+	_ resource.ResourceWithConfigure    = &OpsgenieChannelResource{}
+	_ resource.ResourceWithImportState  = &OpsgenieChannelResource{}
+	_ resource.ResourceWithUpgradeState = &OpsgenieChannelResource{}
+	_ resource.ResourceWithModifyPlan   = &OpsgenieChannelResource{}
 )
 
 var opsgeniePriorities = []string{"P1", "P2", "P3", "P4", "P5"}
@@ -35,15 +36,11 @@ func NewOpsgenieChannelResource() resource.Resource {
 }
 
 type opsgenieChannelModel struct {
-	ID         types.String `tfsdk:"id"`
-	ProjectID  types.String `tfsdk:"project_id"`
-	Name       types.String `tfsdk:"name"`
-	Status     types.String `tfsdk:"status"`
-	MatchAll   types.Bool   `tfsdk:"match_all"`
-	Condition  types.String `tfsdk:"condition"`
-	RateLimit  types.Object `tfsdk:"rate_limit"`
-	Priorities types.List   `tfsdk:"priorities"`
-	MonitorIDs types.Set    `tfsdk:"monitor_ids"`
+	ID        types.String `tfsdk:"id"`
+	ProjectID types.String `tfsdk:"project_id"`
+	Name      types.String `tfsdk:"name"`
+	Status    types.String `tfsdk:"status"`
+	RateLimit types.Object `tfsdk:"rate_limit"`
 
 	APIKey   types.String `tfsdk:"api_key"`
 	Priority types.String `tfsdk:"priority"`
@@ -96,7 +93,8 @@ func (r *OpsgenieChannelResource) Schema(_ context.Context, _ resource.SchemaReq
 		Description: "Alert API URL. Required when api_provider is custom; leave unset for opsgenie and jsm.",
 	}
 	resp.Schema = schema.Schema{
-		Description: "Manages an Uptrace Opsgenie notification channel.",
+		Version:     channelSchemaVersion,
+		Description: "Manages an Uptrace Opsgenie notification channel. Requires an app version that serves `/internal/v1/projects/{project_id}/routing-rules`.",
 		Attributes:  attrs,
 	}
 }
@@ -174,8 +172,7 @@ func buildOpsgenieRequest(ctx context.Context, m *opsgenieChannelModel) (*channe
 
 	body := &channelRequest{Type: "opsgenie"}
 	diags.Append(buildSharedRequest(ctx, sharedFields{
-		Name: &m.Name, MatchAll: &m.MatchAll, Condition: &m.Condition, RateLimit: &m.RateLimit,
-		Priorities: &m.Priorities, MonitorIDs: &m.MonitorIDs,
+		Name: &m.Name, RateLimit: &m.RateLimit,
 	}, body)...)
 	if diags.HasError() {
 		return nil, diags
@@ -200,9 +197,7 @@ func applyOpsgenieToModel(ctx context.Context, ch *channelResponse, dst *opsgeni
 	}
 
 	diags.Append(applyShared(ctx, ch, sharedFields{
-		ID: &dst.ID, Name: &dst.Name, Status: &dst.Status,
-		MatchAll: &dst.MatchAll, Condition: &dst.Condition, RateLimit: &dst.RateLimit,
-		Priorities: &dst.Priorities, MonitorIDs: &dst.MonitorIDs,
+		ID: &dst.ID, Name: &dst.Name, Status: &dst.Status, RateLimit: &dst.RateLimit,
 	})...)
 	if diags.HasError() {
 		return diags
@@ -225,4 +220,10 @@ func applyOpsgenieToModel(ctx context.Context, ch *channelResponse, dst *opsgeni
 	}
 
 	return diags
+}
+
+// UpgradeState drops the routing attributes from a state that an earlier
+// version stored (channelStateUpgraders).
+func (r *OpsgenieChannelResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	return channelStateUpgraders()
 }
