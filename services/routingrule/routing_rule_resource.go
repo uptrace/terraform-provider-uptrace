@@ -133,15 +133,20 @@ func (r *RoutingRuleResource) Schema(_ context.Context, _ resource.SchemaRequest
 					Attributes: map[string]schema.Attribute{
 						"key": schema.StringAttribute{
 							Required: true,
-							Description: "What the matcher reads: a pseudo key, alert.priority, alert.monitor_tag or alert.type, " +
-								"else the key of an alert attribute, such as service_name.",
+							Description: "What the matcher reads: a pseudo key, alert.priority, alert.monitor_tag, alert.type, " +
+								"alert.symptom or alert.category, else the key of an alert attribute, such as service_name. " +
+								"An alert with no symptom or no category satisfies != of that key and not =. " +
+								"A model has 3 seconds to classify an alert before its first notification. " +
+								"When none answers in that time, and no alert policy sets the values, " +
+								"a rule with = does not deliver that notification.",
 							Validators: []validator.String{stringvalidator.LengthAtLeast(1)},
 						},
 						"op": schema.StringAttribute{
 							Required: true,
 							Description: "How the alert's values of key are compared with value: =, !=, " +
-								"~ (an RE2 regular expression), exists or not exists. alert.priority and " +
-								"alert.type take = and !=; alert.monitor_tag takes every op but ~.",
+								"~ (an RE2 regular expression), exists or not exists. alert.priority, " +
+								"alert.type, alert.symptom and alert.category take = and !=; alert.monitor_tag " +
+								"takes every op but ~.",
 							Validators: []validator.String{stringvalidator.OneOf(ops...)},
 						},
 						"value": schema.ListAttribute{
@@ -151,7 +156,10 @@ func (r *RoutingRuleResource) Schema(_ context.Context, _ resource.SchemaRequest
 							Default:     listdefault.StaticValue(types.ListValueMust(types.StringType, []attr.Value{})),
 							Description: "What op compares with: one value at least for = and !=, one pattern " +
 								"for ~, none for exists and not exists. alert.priority takes info, low, medium " +
-								"and high; alert.type takes threshold, anomaly, outlier, forecast, error and slo.",
+								"and high; alert.type takes threshold, anomaly, outlier, forecast, error and slo; " +
+								"alert.symptom takes availability, redundancy, latency, errors, saturation, staleness " +
+								"and throughput; alert.category takes server_application, client_application, database, " +
+								"network, infrastructure and external_dependency.",
 							// A null element would be sent as "".
 							Validators: []validator.List{listvalidator.NoNullValues()},
 						},

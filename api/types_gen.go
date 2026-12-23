@@ -7,7 +7,8 @@ package api
 // evaluated, such as one whose op this build does not know, does to the alert.
 type AlertMatcher struct {
 	// What the matcher reads: a pseudo key such as alert.priority or alert.monitor_tag, else
-	// the key of an alert attribute.
+	// the key of an alert attribute. alert.symptom and alert.category read the symptoms and
+	// the categories of the alert's current episode, which can be none.
 	Key string `json:"key"`
 
 	// How the alert's values are compared with value, one of AlertMatchOp: of a pseudo key,
@@ -26,7 +27,8 @@ type AlertMatcher struct {
 // AlertAttrKey lists, and an attribute allows every one.
 type AlertMatcherInput struct {
 	// What the matcher reads: a pseudo key such as alert.priority or alert.monitor_tag, else
-	// the key of an alert attribute. It must not be empty.
+	// the key of an alert attribute. alert.symptom and alert.category read the symptoms and
+	// the categories of the alert's current episode, which can be none. It must not be empty.
 	Key string `json:"key"`
 
 	// How an alert matcher compares the alert's values of its key with its value. The

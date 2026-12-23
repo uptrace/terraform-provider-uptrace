@@ -440,8 +440,8 @@ serves `/internal/v1/projects/{project_id}/routing-rules`.
 | expression   | string          | no       | A condition over the monitor and the alert, tested after the matchers.      |
 | id           | string          | computed |                                                                             |
 
-A matcher reads `key`: `alert.priority`, `alert.monitor_tag`, `alert.type`, or the key of an
-alert attribute such as `service_name`. `op` is one of:
+A matcher reads `key`: `alert.priority`, `alert.monitor_tag`, `alert.type`, `alert.symptom`,
+`alert.category`, or the key of an alert attribute such as `service_name`. `op` is one of:
 
 | op                       | value                       | Holds when the alert                         |
 |--------------------------|-----------------------------|----------------------------------------------|
@@ -451,8 +451,15 @@ alert attribute such as `service_name`. `op` is one of:
 
 `alert.priority` takes `=` and `!=` with `info`, `low`, `medium` and `high`;
 `alert.type` takes `=` and `!=` with `threshold`, `anomaly`, `outlier`, `forecast`, `error` and
-`slo`; `alert.monitor_tag` takes every op but `~`. The `expression` is the language of the
-channel `condition` of v0.4.0, such as `"team:backend" in monitorTags()`.
+`slo`; `alert.symptom` takes `=` and `!=` with `availability`, `redundancy`, `latency`, `errors`,
+`saturation`, `staleness` and `throughput`; `alert.category` takes `=` and `!=` with
+`server_application`, `client_application`, `database`, `network`, `infrastructure` and
+`external_dependency`; `alert.monitor_tag` takes every op but `~`. An alert with no symptom or no
+category satisfies `!=` of that key and not `=`. A model has 3 seconds to classify an
+alert before its first notification. When none answers in that time, and no alert policy sets the
+values, a rule with `=` does not deliver that notification.
+
+The `expression` is the language of the channel `condition` of v0.4.0, such as `"team:backend" in monitorTags()`.
 
 Import: `terraform import uptrace_routing_rule.x <project_id>:<routing_rule_id>`
 
