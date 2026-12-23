@@ -31,5 +31,5 @@ the app CI copies it to the public GitHub repository that the Terraform Registry
   that changes only `terraform/`, run these and the root package tests,
   `go test -short -count=1 .` at the app root, in place of the root `task test`: the root
   package tests check the architecture citations of the files here.
-- **Release with a tag `terraform/vX.Y.Z` on a commit of `dev`**, as `RELEASING.md` states.
+- **Release with a tag `terraform/vX.Y.Z` on a commit of `main`**, as `RELEASING.md` states.
   Never push to the GitHub mirror by hand.

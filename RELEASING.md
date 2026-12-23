@@ -8,7 +8,7 @@ Terraform Registry reads only the public GitHub repository
 github.com/uptrace/terraform-provider-uptrace. The `terraform-mirror` workflow of
 uptrace/app (`.forgejo/workflows/terraform-mirror.yml`) writes that repository:
 
-- Each push to `dev` of uptrace/app adds a snapshot commit of `terraform/` to the
+- Each push to `main` of uptrace/app adds a snapshot commit of `terraform/` to the
   `dev` branch of the mirror, unless `terraform/` did not change.
 - Each tag `terraform/vX.Y.Z` of uptrace/app pushes the tag `vX.Y.Z` to the mirror,
   at the snapshot of the tagged commit.
@@ -71,7 +71,7 @@ GitHub run does not work: a tag that it pushes starts no workflow.
    task terraform:docs
    ```
 
-2. Make sure all changes are merged to `dev` of uptrace/app, CI is green, and
+2. Make sure all changes are merged to `main` of uptrace/app, CI is green, and
    the `terraform-mirror` run of the merge passed.
 
 3. Choose a version following [Semantic Versioning](https://semver.org/):
@@ -82,15 +82,15 @@ GitHub run does not work: a tag that it pushes starts no workflow.
    Before v1.0.0 the provider is experimental, and a breaking change takes the
    next minor (v0.5.0 after v0.4.x), as Semantic Versioning allows for 0.y.z.
 
-4. Create and push an annotated tag on a commit of `dev` of uptrace/app:
+4. Create and push an annotated tag on a commit of `main` of uptrace/app:
 
    ```bash
-   git tag -a terraform/v0.4.0 -m "terraform/v0.4.0" origin/dev
+   git tag -a terraform/v0.4.0 -m "terraform/v0.4.0" origin/main
    git push origin terraform/v0.4.0
    ```
 
 5. The `terraform-mirror` run of the tag pushes `v0.4.0` to the mirror. It fails
-   when the tagged commit is not on `dev`, or when the mirror already has the tag.
+   when the tagged commit is not on `main`, or when the mirror already has the tag.
 
 6. The **Release** workflow of the mirror creates a draft release. Review it on
    the GitHub releases page, edit the release notes if needed, then publish it.
