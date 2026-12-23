@@ -653,10 +653,11 @@ const (
 	ErrorCodeIncorrectPassword ErrorCode = "incorrect_password"
 
 	// The API token no longer works. It is past its expiry date, or an SSO session minted it
-	// and its provider no longer vouches for it: the provider is disabled or deleted, or its
-	// organization requires SSO and the token is older than the organization allows. The user
-	// makes a new token to replace it, and for a token from an SSO session first signs in
-	// through the SSO provider again.
+	// and its provider no longer vouches for it: the provider is disabled or deleted, the
+	// user's membership of it was deactivated after the sign-in, or its organization requires
+	// SSO and the sign-in is older than the organization allows. The user makes a new token to
+	// replace it, and for a token from an SSO session first signs in through the SSO provider
+	// again.
 	ErrorCodeCredentialExpired ErrorCode = "credential_expired"
 
 	// An admin of the organization blocked the API token there. The token still works in the
@@ -678,8 +679,9 @@ const (
 	ErrorCodeSSOLoginRequired ErrorCode = "sso_login_required"
 
 	// The SSO session ended: the organization of its provider requires SSO and the session is
-	// older than the organization allows, or the provider is disabled or deleted. The user
-	// signs in through the provider again.
+	// older than the organization allows, the provider is disabled or deleted, or the user's
+	// membership of the provider was deactivated or removed. The user signs in through the
+	// provider again, which a deactivated membership refuses until it is active again.
 	ErrorCodeSSOSessionExpired ErrorCode = "sso_session_expired"
 
 	// The identity provider of the domain could not be reached or read, or its configuration
