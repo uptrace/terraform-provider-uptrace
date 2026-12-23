@@ -48,7 +48,7 @@ task test
 
 Covers pure mapping and request-building helpers, import paths, and ID validation. The
 `build-terraform` job of the app CI runs them on each pull request that changes `terraform/`, and
-on each push to `dev`.
+on each push to `main`.
 
 ### Acceptance tests
 
@@ -72,7 +72,7 @@ terraform CLI that `TF_VERSION` of `Taskfile.yml` pins; set `TF_ACC_TERRAFORM_PA
 local binary.
 
 The `terraform-acceptance` job of the app CI runs them on each pull request that changes
-`terraform/`, and on each push to `dev`. It builds a cloud server from the same commit, starts it
+`terraform/`, and on each push to `main`. It builds a cloud server from the same commit, starts it
 on a fresh test database (`config/test_cloud.default.yml`), and authenticates with the user token
 that the config seeds. `.forgejo/ci/terraform-acceptance-config.cjs` gives the seeded org a
 subscription, because the cloud build invites a user only for a member of a subscribed org.

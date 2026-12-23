@@ -9,7 +9,7 @@ github.com/uptrace/terraform-provider-uptrace. The `terraform-mirror` workflow o
 uptrace/app (`.forgejo/workflows/terraform-mirror.yml`) writes that repository:
 
 - Each push to `main` of uptrace/app adds a snapshot commit of `terraform/` to the
-  `dev` branch of the mirror, unless `terraform/` did not change.
+  `main` branch of the mirror, unless `terraform/` did not change.
 - Each tag `terraform/vX.Y.Z` of uptrace/app pushes the tag `vX.Y.Z` to the mirror,
   at the snapshot of the tagged commit.
 
