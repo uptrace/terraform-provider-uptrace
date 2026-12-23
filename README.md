@@ -566,21 +566,46 @@ nothing: a save ignores them. The app answers them with values derived from the 
   monitor. A rule with `all_monitors` names no monitor, so it does not count.
 
 v0.4.0 compares these answers with the configuration. In the cases below it plans a change on every
-run, and the apply ends in "Provider produced inconsistent result after apply". Alerts still reach
-the channels they reached before; only the plan is wrong.
+run, and the apply ends in "Provider produced inconsistent result after apply".
+
+Where the configuration states the routing it had before the app upgrade, only the plan is wrong:
+the alerts follow the routing rules.
 
 - A monitor whose `channel_ids` names a channel that had `match_all = true`, the default. The
   upgrade turned the channel into a rule with `all_monitors`, so the monitor reads back without the
-  channel. The same holds for a channel the upgrade made no rule for, and for a channel added to
-  `channel_ids` after the upgrade.
+  channel. The same holds for a channel the upgrade made no rule for.
 - A channel that sets `monitor_ids` and keeps `match_all = true`. Its own routing rule covers every
   monitor and names none, so the channel reads back an empty `monitor_ids`.
-- A channel whose own routing rule was edited, and a channel with no own routing rule that sets the
-  attributes.
+- A channel whose own routing rule was edited or deleted, and a channel the upgrade made no rule
+  for.
 
-Upgrade the provider right after the app. To stay on v0.4.0 meanwhile, remove `channel_ids` from
-such a monitor and `monitor_ids` from such a channel: v0.4.0 reads nothing back into an attribute
-the configuration leaves out.
+Where the configuration changes the routing after the app upgrade, the change is also lost, and
+**alerts can go undelivered**:
+
+- A channel with `match_all = false` that gets another ID in `monitor_ids`, such as that of a new
+  monitor. The channel does not deliver the alerts of that monitor.
+- A monitor, new or not, that gets another channel in `channel_ids`. The channel delivers the alerts
+  of that monitor only if a routing rule already sends them to it, such as one with `all_monitors`.
+- A channel whose `match_all`, `priorities` or `condition` changes, and an ID removed from
+  `monitor_ids` or `channel_ids`. The channel delivers what it delivered before the change.
+- A new channel. It has no routing rule, so it delivers nothing.
+
+Upgrade the provider right after the app. To stay on v0.4.0 meanwhile:
+
+- Remove `channel_ids` from a monitor and `monitor_ids` from a channel that fail as above: v0.4.0
+  reads nothing back into either one when the configuration leaves it out. This stops the error
+  alone; it delivers no alert.
+- Set `match_all`, `priorities` and `condition` of a channel that fails as above to what the app
+  answers, which `terraform plan` shows as the old values. For a channel with no own routing rule,
+  such as a new one, that is `match_all = false`, `priorities = []` and no `condition`. This too
+  stops the error alone.
+- After a create that failed as above, correct the attributes and run `terraform untaint` on the
+  resource before the next apply. The monitor or channel exists in the app, but Terraform marks it
+  as tainted, so the next apply would replace it under a new ID, and a routing rule that named the
+  old ID would not name the new one.
+- Then make each routing change in the routing rules, in the UI or through the API. For a new
+  monitor, add it to a rule that names the channel. For a new channel, add it to a rule that covers
+  the monitors.
 
 ## Importing existing resources
 
