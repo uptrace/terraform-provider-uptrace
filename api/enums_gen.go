@@ -801,7 +801,9 @@ const (
 	// The file does not parse as a source map.
 	ErrorCodeInvalidSourcemap ErrorCode = "invalid_sourcemap"
 
-	// The project holds as many source maps as it may.
+	// A Sentry bundle holds source maps for more URLs than a project may hold. No response
+	// carries this code: the assemble route answers with the state `error` and puts only the
+	// message in `detail`.
 	ErrorCodeSourcemapLimitExceeded ErrorCode = "sourcemap_limit_exceeded"
 
 	// The file does not decode as a symbol table.
