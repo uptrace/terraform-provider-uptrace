@@ -1672,7 +1672,7 @@ type OrgMember struct {
 
 // The permission level of a membership on one project, in place of the level the role
 // grants. A level above the role's raises the member on the project, and none strips the
-// project.
+// project. None is refused for an owner, who keeps every permission.
 type OrgMemberProjectOverride struct {
 	ProjectID uint32 `json:"projectId"`
 
@@ -1702,9 +1702,11 @@ type OrgMemberSetRequest struct {
 
 	// The exact set of project overrides of the membership, one per project. Each project must
 	// belong to the organization. A level below the one the role grants on every project is
-	// refused, other than none. An empty list removes each override; an absent or null list
-	// keeps the overrides as they are. While the membership is pending, the invitation holds
-	// the overrides and the person gets them on acceptance.
+	// refused, other than none. None is refused for an owner, who keeps every permission. An
+	// empty list removes each override; an absent or null list keeps the overrides as they
+	// are. While the membership is pending, the invitation holds the overrides and the person
+	// gets them on acceptance. An invitation that became an owner's can still hold a none from
+	// before, and the acceptance drops it.
 	ProjectOverrides *[]OrgMemberProjectOverride `json:"projectOverrides,omitzero"`
 }
 

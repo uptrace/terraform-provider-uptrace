@@ -142,10 +142,11 @@ canceled, the next plan creates it again.
 `project_overrides` sets the person's level on single projects, in place of the level the
 role grants on every project. `none` keeps the person out of a project, and it is the only
 way to do so: a team only adds access. A higher level raises the person on the project. A
-level below the role's is refused: an `owner` or an `admin` takes only `admin` or `none`.
-The plan refuses it when the project IDs are known. When a key is the ID of a project that
-the same apply creates, as in the example below, the apply refuses it. While the membership
-is pending, the invitation holds the overrides, and the person gets them on acceptance.
+level below the role's is refused: an `admin` takes only `admin` or `none`. An `owner` keeps
+every permission and takes only `admin`. The plan refuses any other level when the project
+IDs are known. When a key is the ID of a project that the same apply creates, as in the
+example below, the apply refuses it. While the membership is pending, the invitation holds
+the overrides, and the person gets them on acceptance.
 
 - **Omitted**, the provider neither sends nor reads the overrides, so the ones set in the UI,
   through the API or by the app upgrade that turned a team at `none` into denies stay as

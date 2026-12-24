@@ -155,6 +155,8 @@ func TestOrgMemberResource_ValidateConfig(t *testing.T) {
 		{role: "admin", overrides: map[string]string{"7": "none"}},
 		{role: "admin", overrides: map[string]string{"7": "admin"}},
 		{role: "admin", overrides: map[string]string{"7": "edit"}, refused: true},
+		{role: "owner", overrides: map[string]string{"7": "admin"}},
+		{role: "owner", overrides: map[string]string{"7": "none"}, refused: true},
 		{role: "owner", overrides: map[string]string{"7": "view"}, refused: true},
 		{role: "viewer", overrides: map[string]string{"7": "view"}},
 		{role: "viewer", overrides: map[string]string{"7": "edit"}},
@@ -218,10 +220,13 @@ func TestApplyOrgMember_projectOverrides(t *testing.T) {
 // refusal, which are the server's: a predicate of the override, with the level
 // it got (app pkg/validerr/README.md).
 func TestOrgMemberResource_ValidateConfig_detail(t *testing.T) {
-	resp := validateOrgMember(t, "admin", map[string]string{"7": "edit"})
-	require.Len(t, resp.Diagnostics, 1)
-	require.Equal(t, "project override below the role", resp.Diagnostics[0].Summary())
-	require.Equal(t,
-		"must be admin or none, because the admin role grants admin on every project (got edit)",
-		resp.Diagnostics[0].Detail())
+	for _, tc := range []struct{ role, level, detail string }{
+		{"admin", "edit", "must be admin or none, because the admin role grants admin on every project (got edit)"},
+		{"owner", "none", "must be admin, because an owner keeps every permission on every project (got none)"},
+	} {
+		resp := validateOrgMember(t, tc.role, map[string]string{"7": tc.level})
+		require.Len(t, resp.Diagnostics, 1)
+		require.Equal(t, "project override below the role", resp.Diagnostics[0].Summary())
+		require.Equal(t, tc.detail, resp.Diagnostics[0].Detail())
+	}
 }

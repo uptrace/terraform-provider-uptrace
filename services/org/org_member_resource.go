@@ -135,7 +135,8 @@ func (r *OrgMemberResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				Optional:    true,
 				Description: "The exact project overrides of the person, keyed by project ID: `none` keeps the person out of the project, " +
 					"and `view`, `edit` or `admin` raises the level the role grants on it. " +
-					"A level below the one the role grants on every project is refused: an `owner` or an `admin` takes only `admin` or `none`. " +
+					"A level below the one the role grants on every project is refused: an `admin` takes only `admin` or `none`. " +
+					"An `owner` keeps every permission and takes only `admin`. " +
 					"An empty map removes every override. Omitted, the overrides on the server are left as they are and not read. " +
 					"While the membership is pending, the overrides the person gets on acceptance. " +
 					"Requires an app version that serves `projectOverrides` on `/internal/v1/orgs/{org_id}/members/by-email`.",
@@ -157,8 +158,8 @@ func (r *OrgMemberResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 
 // ValidateConfig refuses at plan time a project override that the server
 // refuses at apply: a project ID that is not a uint32, and a level below the
-// one the role grants on every project, other than none. It also refuses a
-// project ID with a leading zero, which the state writes back without it
+// one the role grants on every project, other than none, and none for an
+// owner. It also refuses a project ID with a leading zero, which the state writes back without it
 // (terraform:QS-1). It judges only known values, so a role or a map that another
 // resource computes is left to the server.
 func (r *OrgMemberResource) ValidateConfig(
@@ -451,6 +452,10 @@ var permLevelValidator = stringvalidator.OneOf(
 // testAccCheckOverrideLevelsMatchServer compares the two.
 func overrideRefusal(role api.UserRole, level api.PermLevel) string {
 	roleLevel := rolePermLevel(role)
+	if role == api.UserRoleOwner {
+		return fmt.Sprintf("must be %s, because an owner keeps every permission on every project (got %s)",
+			roleLevel, level)
+	}
 	return fmt.Sprintf("must be %s or none, because the %s role grants %s on every project (got %s)",
 		roleLevel, role, roleLevel, level)
 }
@@ -468,9 +473,13 @@ func rolePermLevel(role api.UserRole) api.PermLevel {
 }
 
 // isValidOverride reports whether the server takes an override at level under
-// role: none, or a level at or above the role's (ADR-0989).
+// role: none, or a level at or above the role's (ADR-0989). An owner keeps
+// every permission, so none is not valid for one.
 func isValidOverride(role api.UserRole, level api.PermLevel) bool {
-	return level == api.PermLevelNone || permRank(level) >= permRank(rolePermLevel(role))
+	if level == api.PermLevelNone {
+		return role != api.UserRoleOwner
+	}
+	return permRank(level) >= permRank(rolePermLevel(role))
 }
 
 // permRank is the rank of level in the contract's PermLevel table, which

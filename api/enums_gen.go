@@ -1430,9 +1430,9 @@ type PermLevel string
 const (
 	// Forbids access to the project outright, overriding the permissions of every role but
 	// owner. The holder can neither view nor edit nor interact with it in any way. An
-	// organization owner keeps full access to every project, so this level changes nothing for
-	// one. Only a project override of one membership holds it; a team cannot, because a team
-	// only adds access.
+	// organization owner keeps full access to every project, so a write of this level for one
+	// is refused, and a level that a promotion to owner leaves changes nothing. Only a project
+	// override of one membership holds it; a team cannot, because a team only adds access.
 	PermLevelNone PermLevel = "none"
 
 	// Read-only access to the project.
@@ -1458,7 +1458,8 @@ func PermLevelValues() []PermLevel {
 // PermLevelRank answers the value of the table rank that the OpenAPI schema PermLevel
 // states for v, and false for a member the table omits. The order of the levels: a level of
 // a higher rank grants more on the project. An override is valid under a role at none, or
-// at a rank at or above the rank of the level the role grants on every project.
+// at a rank at or above the rank of the level the role grants on every project. None is not
+// valid under the owner role.
 func PermLevelRank(v PermLevel) (int, bool) {
 	switch v {
 	case PermLevelNone:
@@ -1919,7 +1920,8 @@ func UserRoleValues() []UserRole {
 // UserRole states for v, and false for a member the table omits. The project perm level the
 // role grants on every project of the organization. None here grants no project, and teams
 // and project overrides still add to it; a project override at none strips its project
-// instead. An override can raise this level on one project and never lowers it.
+// instead, other than for an owner. An override can raise this level on one project and
+// never lowers it.
 func UserRolePermLevel(v UserRole) (PermLevel, bool) {
 	switch v {
 	case UserRoleOwner:

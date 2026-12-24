@@ -231,7 +231,7 @@ func testAccCheckOverrideLevelsMatchServer(t *testing.T) resource.TestCheckFunc 
 // matchOverrideRefusal checks that the server refused the override with the
 // sentence the provider gives at plan time: the server names the project
 // ("must hold L or none on project N, ..."), and the provider leaves it to
-// the attribute path ("must be L or none, ...").
+// the attribute path ("must be L or none, ..."). For an owner neither names none.
 func matchOverrideRefusal(err error, role api.UserRole, level api.PermLevel, projectID uint64) error {
 	apiErr, ok := errors.AsType[*api.Error](err)
 	if !ok {

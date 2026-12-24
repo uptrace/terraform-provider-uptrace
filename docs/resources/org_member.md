@@ -61,7 +61,7 @@ resource "uptrace_org_member" "bob" {
 
 ### Optional
 
-- `project_overrides` (Map of String) The exact project overrides of the person, keyed by project ID: `none` keeps the person out of the project, and `view`, `edit` or `admin` raises the level the role grants on it. A level below the one the role grants on every project is refused: an `owner` or an `admin` takes only `admin` or `none`. An empty map removes every override. Omitted, the overrides on the server are left as they are and not read. While the membership is pending, the overrides the person gets on acceptance. Requires an app version that serves `projectOverrides` on `/internal/v1/orgs/{org_id}/members/by-email`.
+- `project_overrides` (Map of String) The exact project overrides of the person, keyed by project ID: `none` keeps the person out of the project, and `view`, `edit` or `admin` raises the level the role grants on it. A level below the one the role grants on every project is refused: an `admin` takes only `admin` or `none`. An `owner` keeps every permission and takes only `admin`. An empty map removes every override. Omitted, the overrides on the server are left as they are and not read. While the membership is pending, the overrides the person gets on acceptance. Requires an app version that serves `projectOverrides` on `/internal/v1/orgs/{org_id}/members/by-email`.
 - `team_ids` (Set of String) The exact set of team IDs of the person in the organization. Omitted or empty, the person is in no team. While the membership is pending, the teams the person joins on acceptance.
 
 ### Read-Only
