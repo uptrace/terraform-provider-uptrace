@@ -413,6 +413,10 @@ const (
 	// What made the breach count - K of N, the window, a hysteresis band.
 	DiagnosticKindQualified DiagnosticKind = "qualified"
 
+	// One labelled value about what failed. The label names it, the text is the value and not
+	// a sentence, and the detail gives it a line of its own.
+	DiagnosticKindFact DiagnosticKind = "fact"
+
 	// Where the boundary or the priority came from - the fitted model, the pinned config, the
 	// promotion, the source signal.
 	DiagnosticKindProvenance DiagnosticKind = "provenance"
@@ -433,6 +437,7 @@ func DiagnosticKindValues() []DiagnosticKind {
 		DiagnosticKindMeasured,
 		DiagnosticKindCompared,
 		DiagnosticKindQualified,
+		DiagnosticKindFact,
 		DiagnosticKindProvenance,
 		DiagnosticKindDecided,
 		DiagnosticKindBlocked,

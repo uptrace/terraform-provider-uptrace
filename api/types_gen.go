@@ -790,7 +790,8 @@ type Diagnostic struct {
 	Disposition DiagnosticDisposition `json:"disposition,omitzero"`
 	Label       string                `json:"label"`
 
-	// The canonical wording, always a complete sentence.
+	// The canonical wording: a complete sentence, or for the fact kind the value that the
+	// label names.
 	Text string `json:"text"`
 
 	// One number in a diagnostic, carried typed beside its wording so a client can link, chart
