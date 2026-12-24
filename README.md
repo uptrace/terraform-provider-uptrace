@@ -592,12 +592,13 @@ Where the configuration changes the routing after the app upgrade, the change is
 
 Upgrade the provider right after the app. To stay on v0.4.0 meanwhile:
 
-- Remove `channel_ids` from a monitor and `monitor_ids` from a channel that fail as above: v0.4.0
-  reads nothing back into either one when the configuration leaves it out. This stops the error
-  alone; it delivers no alert.
 - To change what a channel with its own routing rule delivers, first edit that rule in the UI or
-  through the API. v0.4.0 reads `match_all`, `priorities` and `condition` of the channel from the
-  rule, so an edit after the next step brings the error back.
+  through the API. v0.4.0 reads `match_all`, `monitor_ids`, `priorities` and `condition` of the
+  channel from the rule, and `channel_ids` of each monitor that the rule names, so an edit after the
+  next two steps can bring the error back.
+- Remove `channel_ids` from a monitor and `monitor_ids` from a channel that fail as above, or that
+  the edit changed: v0.4.0 reads nothing back into either one when the configuration leaves it out.
+  This stops the error alone; it delivers no alert.
 - Set `match_all`, `priorities` and `condition` of a channel that fails as above to what the app
   answers, which `terraform plan` shows as the old values. For a channel with no own routing rule,
   such as a new one, that is `match_all = false`, `priorities = []` and no `condition`. This too
@@ -608,7 +609,8 @@ Upgrade the provider right after the app. To stay on v0.4.0 meanwhile:
   old ID would not name the new one.
 - Then make each other routing change in the routing rules, in the UI or through the API. For a new
   monitor, add it to a rule that names the channel. For a new channel, add it to a rule that covers
-  the monitors.
+  the monitors. If the channel still sets `monitor_ids`, or the monitor `channel_ids`, remove that
+  attribute as above.
 
 ## Importing existing resources
 
