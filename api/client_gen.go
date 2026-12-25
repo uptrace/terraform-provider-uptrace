@@ -135,10 +135,11 @@ func (c *Client) CreateOrg(ctx context.Context, body CreateOrgBody) (*CreateOrgR
 // a membership by user id is removed, so this one no longer leads to a membership. Call
 // set_org_member (PUT /internal/v1/orgs/{org_id}/members/by-email) instead. It takes the
 // email, answers the same for every address that is not a member, and invites the person.
-// This operation is removed after one app minor release. Each request spends a daily budget
-// of the client address. Each invitation that is mailed also spends a daily budget of the
-// inviter and a budget of the address it is sent to; one that is not mailed gives them
-// back. Past any of them the request answers 429 and writes nothing.
+// This operation is removed one app minor release after the release of the Terraform
+// provider that calls set_org_member instead. Each request spends a daily budget of the
+// client address. Each invitation that is mailed also spends a daily budget of the inviter
+// and a budget of the address it is sent to; one that is not mailed gives them back. Past
+// any of them the request answers 429 and writes nothing.
 //
 // Deprecated: the contract marks this operation deprecated.
 func (c *Client) CreateOrglessInvite(ctx context.Context, body CreateOrglessInviteBody) (*CreateOrglessInviteResponse, error) {
