@@ -571,8 +571,12 @@ const (
 	// The request body is larger than this route takes.
 	ErrorCodeRequestBodyTooLarge ErrorCode = "request_body_too_large"
 
-	// The server cannot reach its storage now, for example because it is shutting down. Send
-	// the request again later.
+	// The query needs more memory than the storage allows one query, so the same request fails
+	// again. Choose a shorter time range, add a filter, or group by fewer attributes.
+	ErrorCodeQueryMemoryLimit ErrorCode = "query_memory_limit"
+
+	// The server cannot reach its storage now, for example because it is shutting down, or the
+	// storage is too busy to run the query. Send the request again later.
 	ErrorCodeStorageUnavailable ErrorCode = "storage_unavailable"
 
 	// A route parameter is not the number the route declares.
@@ -918,6 +922,7 @@ func ErrorCodeValues() []ErrorCode {
 		ErrorCodeSearchSyntax,
 		ErrorCodeClickhouse,
 		ErrorCodeRequestBodyTooLarge,
+		ErrorCodeQueryMemoryLimit,
 		ErrorCodeStorageUnavailable,
 		ErrorCodeRouteParam,
 		ErrorCodeAlertFilter,
