@@ -90,6 +90,7 @@ Manages a project scoped under an organization.
 | semconv_version        | string | no       | One of `none`, `v1.25.0`, `v1.33.0`.                            |
 | skip_monitor_status_emails   | bool | no   | Send no email when a monitor of the project changes status.     |
 | skip_monitor_disabled_emails | bool | no   | Send no email when the server disables a monitor of the project. |
+| skip_monitor_failing_emails  | bool | no   | Send no email when the checks of the project's monitors keep failing, and none when they work again. Requires an app version v2.3.0 or later. |
 | span_time_range        | string | no       | Default query time range for spans (e.g. `"24h"`).              |
 | log_time_range         | string | no       | Default query time range for logs.                               |
 | event_time_range       | string | no       | Default query time range for events.                             |

@@ -2,6 +2,7 @@ package project
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -57,13 +58,14 @@ func projectResourceTestPlan(t *testing.T, m projectModel) tfsdk.Plan {
 
 func TestProjectToModel_fullPayload(t *testing.T) {
 	p := &api.Project{ProjectWithPerms: api.ProjectWithPerms{ProjectSummary: api.ProjectSummary{
-		ID:                      7,
-		OrgID:                   42,
-		Name:                    "api",
-		GroupByEnv:              true,
-		GroupFuncsByService:     false,
-		SkipMonitorStatusEmails: true,
-		SemconvVersion:          api.SemconvVersionV1330,
+		ID:                       7,
+		OrgID:                    42,
+		Name:                     "api",
+		GroupByEnv:               true,
+		GroupFuncsByService:      false,
+		SkipMonitorStatusEmails:  true,
+		SkipMonitorFailingEmails: true,
+		SemconvVersion:           api.SemconvVersionV1330,
 	}}}
 	var m projectModel
 
@@ -77,6 +79,7 @@ func TestProjectToModel_fullPayload(t *testing.T) {
 	require.Equal(t, "v1.33.0", m.SemconvVersion.ValueString())
 	require.True(t, m.SkipMonitorStatusEmails.ValueBool())
 	require.False(t, m.SkipMonitorDisabledEmails.ValueBool())
+	require.True(t, m.SkipMonitorFailingEmails.ValueBool())
 }
 
 func TestProjectToModel_retentionAndTimeRangeNotOverwritten(t *testing.T) {
@@ -151,6 +154,43 @@ func TestProjectRequestFields_unsetFieldsAreOmitted(t *testing.T) {
 	require.Nil(t, body.SemconvVersion)
 	require.Nil(t, body.SpanRetention)
 	require.Nil(t, body.MetricRetention)
+}
+
+// A server before the key refuses it, and answers a project without it, which the state then holds
+// as false. A server that knows the key reads an omitted one as false. It verifies terraform:QS-2.
+func TestProjectRequestFields_sendsTheFailingSwitchOnlyWhenOn(t *testing.T) {
+	var fromOlderServer projectModel
+	projectToModel(&api.Project{}, &fromOlderServer)
+
+	for _, tc := range []struct {
+		name    string
+		planned types.Bool
+		sent    bool
+	}{
+		{"on", types.BoolValue(true), true},
+		{"off", types.BoolValue(false), false},
+		{"kept from the answer of an older server", fromOlderServer.SkipMonitorFailingEmails, false},
+		{"null", types.BoolNull(), false},
+		{"unknown", types.BoolUnknown(), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body, err := projectRequestFields(&projectModel{
+				Name:                     types.StringValue("api"),
+				SkipMonitorFailingEmails: tc.planned,
+			})
+			require.NoError(t, err)
+
+			raw, err := json.Marshal(body)
+			require.NoError(t, err)
+			var keys map[string]any
+			require.NoError(t, json.Unmarshal(raw, &keys))
+			sent, ok := keys["skipMonitorFailingEmails"]
+			require.Equal(t, tc.sent, ok, "request: %s", raw)
+			if tc.sent {
+				require.Equal(t, true, sent)
+			}
+		})
+	}
 }
 
 func TestProjectRequestFields_semconvEnumIsPassedThrough(t *testing.T) {

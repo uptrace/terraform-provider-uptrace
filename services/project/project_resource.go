@@ -47,6 +47,7 @@ type projectModel struct {
 
 	SkipMonitorStatusEmails   types.Bool `tfsdk:"skip_monitor_status_emails"`
 	SkipMonitorDisabledEmails types.Bool `tfsdk:"skip_monitor_disabled_emails"`
+	SkipMonitorFailingEmails  types.Bool `tfsdk:"skip_monitor_failing_emails"`
 
 	SpanTimeRange  types.String `tfsdk:"span_time_range"`
 	LogTimeRange   types.String `tfsdk:"log_time_range"`
@@ -127,6 +128,7 @@ func (r *ProjectResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 			"semconv_version":              semconvVersionAttr,
 			"skip_monitor_status_emails":   optionalComputedBool("Send no email when a monitor of the project changes status."),
 			"skip_monitor_disabled_emails": optionalComputedBool("Send no email when the server disables a monitor of the project."),
+			"skip_monitor_failing_emails":  optionalComputedBool("Send no email when the checks of the project's monitors keep failing, and none when they work again. Requires an app version v2.3.0 or later: an older server refuses the key."),
 
 			"span_time_range":  optionalDuration("Default span query time range. Omit to use the server default."),
 			"log_time_range":   optionalDuration("Default log query time range. Omit to use the server default."),
@@ -383,6 +385,12 @@ func projectRequestFields(m *projectModel) (api.ProjectCreateRequest, error) {
 	body.GroupFuncsByService = boolPtrIfSet(m.GroupFuncsByService)
 	body.SkipMonitorStatusEmails = boolPtrIfSet(m.SkipMonitorStatusEmails)
 	body.SkipMonitorDisabledEmails = boolPtrIfSet(m.SkipMonitorDisabledEmails)
+	// A server before v2.3.0 refuses this key, and its answer leaves the attribute
+	// false in the state. Both requests write the whole project, so a server that
+	// knows the key reads an omitted one as false.
+	if m.SkipMonitorFailingEmails.ValueBool() {
+		body.SkipMonitorFailingEmails = boolPtrIfSet(m.SkipMonitorFailingEmails)
+	}
 
 	if !m.SemconvVersion.IsNull() && !m.SemconvVersion.IsUnknown() {
 		v := api.SemconvVersion(m.SemconvVersion.ValueString())
@@ -517,6 +525,7 @@ func projectToModel(p *api.Project, m *projectModel) {
 	m.GroupFuncsByService = types.BoolValue(p.GroupFuncsByService)
 	m.SkipMonitorStatusEmails = types.BoolValue(p.SkipMonitorStatusEmails)
 	m.SkipMonitorDisabledEmails = types.BoolValue(p.SkipMonitorDisabledEmails)
+	m.SkipMonitorFailingEmails = types.BoolValue(p.SkipMonitorFailingEmails)
 	m.SemconvVersion = types.StringValue(string(p.SemconvVersion))
 
 	// Intentionally do NOT populate the time ranges and retentions from the

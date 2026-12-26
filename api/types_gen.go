@@ -342,6 +342,14 @@ type BaseMonitor struct {
 	// Last error message that caused the monitor to be disabled. Set when status=disabled.
 	Error string `json:"error"`
 
+	// When the checks of the monitor started to fail, in epoch milliseconds. Null while they
+	// do not fail. A failing check evaluates nothing, and the monitor keeps the status its
+	// last finished check gave it.
+	FailingSince *float64 `json:"failingSince"`
+
+	// Why the last check failed. Set while failingSince is set, and empty otherwise.
+	CheckError string `json:"checkError"`
+
 	// Why a monitor's last check reached the status it did: the dominant blocking code and how
 	// many of the check's series it accounts for. The raw form of the monitor's worded
 	// diagnostic.
@@ -375,7 +383,8 @@ type BaseMonitor struct {
 	// Unix timestamp (milliseconds).
 	UpdatedAt float64 `json:"updatedAt"`
 
-	// Unix timestamp (milliseconds) when the monitor was last evaluated.
+	// Unix timestamp (milliseconds) when a check of the monitor last finished, or 0 before its
+	// first finished check. A check that fails does not move it.
 	CheckedAt float64 `json:"checkedAt"`
 
 	// Unix timestamp (milliseconds) when the monitor is scheduled to be evaluated next.
@@ -2115,6 +2124,10 @@ type ProjectCreateRequest struct {
 	// default.
 	SkipMonitorDisabledEmails *bool `json:"skipMonitorDisabledEmails,omitzero"`
 
+	// When true, the project sends no email when the checks of its monitors keep failing, and
+	// none when they work again. False by default.
+	SkipMonitorFailingEmails *bool `json:"skipMonitorFailingEmails,omitzero"`
+
 	// OpenTelemetry semantic-convention version a project normalizes incoming attributes to.
 	// none applies no normalization.
 	SemconvVersion *SemconvVersion `json:"semconvVersion,omitzero"`
@@ -2190,6 +2203,10 @@ type ProjectSummary struct {
 	// When true, the project sends no email when the system disables a monitor. False by
 	// default.
 	SkipMonitorDisabledEmails bool `json:"skipMonitorDisabledEmails"`
+
+	// When true, the project sends no email when the checks of its monitors keep failing, and
+	// none when they work again. False by default.
+	SkipMonitorFailingEmails bool `json:"skipMonitorFailingEmails"`
 
 	// OpenTelemetry semantic-convention version a project normalizes incoming attributes to.
 	// none applies no normalization.
