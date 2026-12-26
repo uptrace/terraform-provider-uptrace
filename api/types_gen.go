@@ -3459,8 +3459,9 @@ type WebhookParams struct {
 	// response then holds a mask in place of the URL. To turn it off, send the URL again.
 	HideURL bool `json:"hideUrl,omitzero"`
 
-	// The body template the webhook posts. The server stores whatever it is given and renders
-	// it, so the contract states no type — notifmodel.WebhookParams declares it as any, and
-	// a channel that has not been configured yet carries null.
+	// The value each message of the webhook carries under its payload key. The server stores
+	// whatever it is given and sends it unchanged, with no template rendered, so the contract
+	// states no type — notifmodel.WebhookParams declares it as any, and a channel that has
+	// not been configured yet carries null.
 	Payload any `json:"payload"`
 }
