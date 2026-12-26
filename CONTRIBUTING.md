@@ -68,8 +68,8 @@ Gated behind the `TF_ACC` environment variable.
    ```
 
 Without `TF_ACC=1`, acceptance tests are automatically skipped. `task testacc` downloads the
-terraform CLI that `TF_VERSION` of `Taskfile.yml` pins; set `TF_ACC_TERRAFORM_PATH` to use a
-local binary.
+terraform CLI that `TF_VERSION` of `Taskfile.yml` pins into `.terraform-cli/`, once for all the
+tests; export `TF_ACC_TERRAFORM_PATH` in the shell to use a local binary.
 
 The `terraform-acceptance` job of the app CI runs them on each pull request that changes
 `terraform/`, and on each push to `main`. It builds a cloud server from the same commit, starts it
@@ -119,6 +119,7 @@ schema through the same CLI.
 | `*.tfstate`                  | Terraform state        | Created by `terraform apply`               |
 | `.terraform/`                | Provider cache         | Created by `terraform init`                |
 | `.terraform.lock.hcl`        | Dependency lock        | Created by `terraform init`                |
+| `.terraform-cli/`            | Pinned terraform CLI   | Downloaded by `task testacc`               |
 | `.env`                       | Local credentials      | `cp .env.example .env`                     |
 
 ## Releasing

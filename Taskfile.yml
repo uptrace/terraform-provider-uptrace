@@ -21,6 +21,9 @@ vars:
   # newest release, so a new release could change docs/ or fail a commit that
   # changed nothing. TF_ACC_TERRAFORM_PATH still names a local binary for testacc.
   TF_VERSION: '{{.TF_VERSION | default "1.17.1"}}'
+  # Where the cli task puts that CLI for testacc.
+  TF_CLI_DIR: '{{.TASKFILE_DIR}}/.terraform-cli/{{.TF_VERSION}}'
+  TF_CLI: '{{.TF_CLI_DIR}}/terraform{{exeExt}}'
 
 tasks:
   build:
@@ -42,11 +45,27 @@ tasks:
     cmds:
       - go test ./... -count=1
 
+  # terraform-plugin-testing downloads the CLI again for each test when it knows
+  # only a version. The packages run in parallel, so those downloads compete, and
+  # one that passes the 30s limit of hc-install fails its whole package. testacc
+  # downloads it once and gives each test the path.
+  cli:
+    desc: Download the terraform CLI that testacc runs, unless it is there.
+    # hc-install makes the binary executable last, so a download that stopped
+    # halfway does not pass -x.
+    status:
+      - test -n "$TF_ACC_TERRAFORM_PATH" || test -x "{{.TF_CLI}}"
+    cmds:
+      - mkdir -p "{{.TF_CLI_DIR}}"
+      - go tool hc-install install -version {{.TF_VERSION}} -path "{{.TF_CLI_DIR}}" terraform
+
   testacc:
     desc: Run the acceptance tests against the API that .env or the shell names.
+    deps: [cli]
+    # A variable that the shell sets wins over its value here.
     env:
       TF_ACC: '1'
-      TF_ACC_TERRAFORM_VERSION: '{{.TF_VERSION}}'
+      TF_ACC_TERRAFORM_PATH: '{{.TF_CLI}}'
     cmds:
       - go test ./... -v -count=1 -timeout 10m
 

@@ -4,6 +4,7 @@ terraform-provider-*
 *.tfstate.backup
 *.log
 .terraform/
+.terraform-cli/
 .terraform.lock.hcl
 .terraformrc
 terraform.rc

@@ -90,4 +90,7 @@ require (
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
 
-tool github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs
+tool (
+	github.com/hashicorp/hc-install/cmd/hc-install
+	github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs
+)
