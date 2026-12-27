@@ -350,6 +350,13 @@ type BaseMonitor struct {
 	// Why the last check failed. Set while failingSince is set, and empty otherwise.
 	CheckError string `json:"checkError"`
 
+	// What the checks of a monitor wait for while ingestion is behind: the data of the time
+	// range they evaluate has not arrived. A check that waits evaluates nothing, and the
+	// monitor keeps the status its last finished check gave it. It is not a failure. A monitor
+	// carries it once its checks have waited for five minutes. A monitor whose checks failed
+	// before they began to wait states failingSince too, and the wait is the newer fact.
+	CheckWait *CheckWait `json:"checkWait,omitzero"`
+
 	// Why a monitor's last check reached the status it did: the dominant blocking code and how
 	// many of the check's series it accounts for. The raw form of the monitor's worded
 	// diagnostic.
@@ -734,6 +741,24 @@ type CheckTLSParams struct {
 	// The run fails when the certificate expires in fewer days than this, from 1 to 3650.
 	// Omitted, it is 14.
 	ExpiryDays int `json:"expiryDays,omitzero"`
+}
+
+// What the checks of a monitor wait for while ingestion is behind: the data of the time
+// range they evaluate has not arrived. A check that waits evaluates nothing, and the
+// monitor keeps the status its last finished check gave it. It is not a failure. A monitor
+// carries it once its checks have waited for five minutes. A monitor whose checks failed
+// before they began to wait states failingSince too, and the wait is the newer fact.
+type CheckWait struct {
+	// When the checks started to wait, in epoch milliseconds.
+	Since float64 `json:"since"`
+
+	// The kind of telemetry that one ingestion pipeline carries. project_metrics is the usage
+	// data that the billing metrics read.
+	Signal IngestSignal `json:"signal"`
+
+	// How far behind ingestion was at the last check, in milliseconds. Null when Uptrace could
+	// not measure it.
+	Lag *int64 `json:"lag"`
 }
 
 // Why one clause did not parse, positioned against the clause's own query text so an editor

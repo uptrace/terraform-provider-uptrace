@@ -1036,6 +1036,30 @@ func HTTPAuthMethodValues() []HTTPAuthMethod {
 	}
 }
 
+// The kind of telemetry that one ingestion pipeline carries. project_metrics is the usage
+// data that the billing metrics read.
+type IngestSignal string
+
+const (
+	IngestSignalSpans          IngestSignal = "spans"
+	IngestSignalLogs           IngestSignal = "logs"
+	IngestSignalEvents         IngestSignal = "events"
+	IngestSignalMetrics        IngestSignal = "metrics"
+	IngestSignalProjectMetrics IngestSignal = "project_metrics"
+)
+
+// IngestSignalValues returns every IngestSignal the contract states, in the order it states
+// them.
+func IngestSignalValues() []IngestSignal {
+	return []IngestSignal{
+		IngestSignalSpans,
+		IngestSignalLogs,
+		IngestSignalEvents,
+		IngestSignalMetrics,
+		IngestSignalProjectMetrics,
+	}
+}
+
 // Lifecycle status of an organization invitation.
 type InviteStatus string
 
