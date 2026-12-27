@@ -87,6 +87,8 @@ Manages a project scoped under an organization.
 | name                   | string | yes      | Project name. Updatable.                                         |
 | group_by_env           | bool   | no       | Group spans by environment. Updatable.                           |
 | group_funcs_by_service | bool   | no       | Group functions by service. Updatable.                           |
+| skip_message_attrs     | bool   | no       | Read no `key=value` pairs from a message that no grouping rule matches. Omitted keeps the project's setting. Requires an app version v2.1.0 or later. |
+| ha_replica_labels      | list   | no       | Attribute keys that name the replica of an HA Prometheus pair, at most 8. `[]` names none; omitted keeps the project's labels. Requires an app version v2.1.0 or later. |
 | semconv_version        | string | no       | One of `none`, `v1.25.0`, `v1.33.0`.                            |
 | skip_monitor_status_emails   | bool | no   | Send no email when a monitor of the project changes status.     |
 | skip_monitor_disabled_emails | bool | no   | Send no email when the server disables a monitor of the project. |
@@ -338,7 +340,7 @@ type-specific configuration. A channel delivers the alerts that a routing rule
 | `uptrace_opsgenie_channel`       | `api_key`, `priority` (`P1`-`P5`); optional `api_provider` (`opsgenie` default, `jsm`, `custom`), `endpoint` (for `custom`)         |
 | `uptrace_telegram_channel`       | `chat_id` (int64)                                                                                                                |
 | `uptrace_pushover_channel`       | `token`, `user_key`; optional `priority` (int, -2 to 2), `sound`                                                                |
-| `uptrace_webhook_channel`        | `url`; optional `payload` (JSON string -- use `jsonencode()`)                                                                    |
+| `uptrace_webhook_channel`        | `url`; optional `hide_url` (bool), `auth_method` (`none`, `basic_auth`, `bearer`), `username`, `password`, `token`, `payload` (JSON string -- use `jsonencode()`). Omitted `hide_url` or `auth_method` keeps the channel's setting; `auth_method = "none"` removes the authentication |
 | `uptrace_alertmanager_channel`   | `url`; optional `auth_method` (`none`, `basic_auth`, `bearer`), `username`, `password`, `token`                                  |
 | `uptrace_incidentio_channel`     | `url`, `api_key`                                                                                                                 |
 | `uptrace_servicenow_channel`     | `url`, `username`, `password`; optional `category`, `subcategory`, `impact` (`1`-`3`), `urgency` (`1`-`3`), `severity` (`1`-`5`), `caller_id`, `group`, `assigned_to`, `opened_by`, `notify` (`1` or `2`), `due_date` |

@@ -145,6 +145,7 @@ func buildTelegramRequest(ctx context.Context, m *telegramChannelModel) (*channe
 		return nil, diags
 	}
 
+	//exhaustruct:enforce
 	body.Params = api.TelegramParams{
 		ChatID: m.ChatID.ValueInt64(),
 	}

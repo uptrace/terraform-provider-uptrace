@@ -18,11 +18,12 @@ import (
 )
 
 var (
-	_ resource.Resource                 = &WebhookChannelResource{}
-	_ resource.ResourceWithConfigure    = &WebhookChannelResource{}
-	_ resource.ResourceWithImportState  = &WebhookChannelResource{}
-	_ resource.ResourceWithUpgradeState = &WebhookChannelResource{}
-	_ resource.ResourceWithModifyPlan   = &WebhookChannelResource{}
+	_ resource.Resource                   = &WebhookChannelResource{}
+	_ resource.ResourceWithConfigure      = &WebhookChannelResource{}
+	_ resource.ResourceWithImportState    = &WebhookChannelResource{}
+	_ resource.ResourceWithUpgradeState   = &WebhookChannelResource{}
+	_ resource.ResourceWithModifyPlan     = &WebhookChannelResource{}
+	_ resource.ResourceWithValidateConfig = &WebhookChannelResource{}
 )
 
 type WebhookChannelResource struct {
@@ -40,8 +41,19 @@ type webhookChannelModel struct {
 	Status    types.String `tfsdk:"status"`
 	RateLimit types.Object `tfsdk:"rate_limit"`
 
-	URL     types.String `tfsdk:"url"`
-	Payload types.String `tfsdk:"payload"`
+	URL        types.String `tfsdk:"url"`
+	HideURL    types.Bool   `tfsdk:"hide_url"`
+	AuthMethod types.String `tfsdk:"auth_method"`
+	Username   types.String `tfsdk:"username"`
+	Password   types.String `tfsdk:"password"`
+	Token      types.String `tfsdk:"token"`
+	Payload    types.String `tfsdk:"payload"`
+}
+
+func (m *webhookChannelModel) httpAuth() httpAuthFields {
+	return httpAuthFields{
+		AuthMethod: &m.AuthMethod, Username: &m.Username, Password: &m.Password, Token: &m.Token,
+	}
 }
 
 var webhookCRUD = channelCRUD[webhookChannelModel]{
@@ -51,6 +63,8 @@ var webhookCRUD = channelCRUD[webhookChannelModel]{
 	Name:      func(m *webhookChannelModel) types.String { return m.Name },
 	Build:     buildWebhookRequest,
 	Apply:     applyWebhookToModel,
+
+	KeepUnstated: keepUnstatedWebhookParams,
 }
 
 func (r *WebhookChannelResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -64,6 +78,14 @@ func (r *WebhookChannelResource) Schema(_ context.Context, _ resource.SchemaRequ
 		Sensitive:   true,
 		Description: "Webhook URL.",
 	}
+	attrs["hide_url"] = schema.BoolAttribute{
+		Optional: true,
+		Description: "Treat the URL as a credential, for an endpoint that keeps a token in the URL. " +
+			"The server then shows a mask in place of the URL to everyone who can read the channel. " +
+			"Omitted leaves the setting of the channel to the server; false shows the URL.",
+	}
+	addHTTPAuthAttributes(attrs,
+		"Omitted leaves the authentication of the channel to the server; none removes it.")
 	attrs["payload"] = schema.StringAttribute{
 		Optional:    true,
 		Description: "Optional JSON object sent as the webhook payload. Use jsonencode() to construct.",
@@ -80,6 +102,15 @@ func (r *WebhookChannelResource) Schema(_ context.Context, _ resource.SchemaRequ
 
 func (r *WebhookChannelResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.client = tfutil.FromProviderData[client.Client](req.ProviderData, &resp.Diagnostics)
+}
+
+func (r *WebhookChannelResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var cfg webhookChannelModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &cfg)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	validateHTTPAuth(cfg.httpAuth(), &resp.Diagnostics)
 }
 
 // ModifyPlan asks the server whether it would save the channel the plan
@@ -157,19 +188,59 @@ func buildWebhookRequest(ctx context.Context, m *webhookChannelModel) (*channelR
 		return nil, diags
 	}
 
-	p := api.WebhookParams{URL: m.URL.ValueString()}
+	// It stays a nil any when payload is unset, which the wire carries as null.
+	var payload any
 	if !m.Payload.IsNull() && !m.Payload.IsUnknown() {
-		var payload map[string]any
-		if err := json.Unmarshal([]byte(m.Payload.ValueString()), &payload); err != nil {
+		var object map[string]any
+		if err := json.Unmarshal([]byte(m.Payload.ValueString()), &object); err != nil {
 			diags.AddError("invalid webhook payload", err.Error())
 			return nil, diags
 		}
-		p.Payload = payload
+		payload = object
 	}
 
-	body.Params = p
+	// The server replaces the params with these, so a param this literal left out
+	// would be cleared without a trace in the plan. The mark fails the lint when
+	// the contract gains one.
+	//exhaustruct:enforce
+	body.Params = api.WebhookParams{
+		HTTPAuth: buildHTTPAuth(m.httpAuth()),
+		URL:      m.URL.ValueString(),
+		HideURL:  m.HideURL.ValueBool(),
+		Payload:  payload,
+	}
 
 	return body, diags
+}
+
+// keepUnstatedWebhookParams sends back the stored settings that the plan leaves
+// to the server: hide_url and the authentication when they are unset, and a
+// payload that is no object, which the payload attribute cannot state. The
+// server answers a mask in place of a secret, and takes the mask back as the
+// secret it stores while the URL stays the same. For another URL it refuses the
+// mask, so the plan fails until the configuration states the authentication. It
+// implements ADR-0466.
+func keepUnstatedWebhookParams(stored *channelResponse, plan *webhookChannelModel, body *channelRequest) error {
+	var held api.WebhookParams
+	if err := json.Unmarshal(stored.Params, &held); err != nil {
+		return fmt.Errorf("decoding the stored webhook params: %w", err)
+	}
+	params, ok := body.Params.(api.WebhookParams)
+	if !ok {
+		return fmt.Errorf("the body holds %T, not webhook params", body.Params)
+	}
+	if plan.AuthMethod.IsNull() {
+		params.HTTPAuth = held.HTTPAuth
+	}
+	if plan.HideURL.IsNull() {
+		params.HideURL = held.HideURL
+	}
+	// Read puts any other object into the state, so the plan shows its removal.
+	if object, _ := held.Payload.(map[string]any); plan.Payload.IsNull() && len(object) == 0 {
+		params.Payload = held.Payload
+	}
+	body.Params = params
+	return nil
 }
 
 func applyWebhookToModel(ctx context.Context, ch *channelResponse, dst *webhookChannelModel) diag.Diagnostics {
@@ -179,6 +250,9 @@ func applyWebhookToModel(ctx context.Context, ch *channelResponse, dst *webhookC
 	if diags.HasError() {
 		return diags
 	}
+
+	// An import knows the IDs alone, so the state has no name yet.
+	imported := dst.Name.IsNull()
 
 	diags.Append(applyShared(ctx, ch, sharedFields{
 		ID: &dst.ID, Name: &dst.Name, Status: &dst.Status, RateLimit: &dst.RateLimit,
@@ -193,6 +267,15 @@ func applyWebhookToModel(ctx context.Context, ch *channelResponse, dst *webhookC
 		return diags
 	}
 	dst.URL = tfutil.PreserveIfEmpty(p.URL, dst.URL)
+	// A null hide_url or auth_method of a held channel leaves the setting to the
+	// server, so it stays null and the plan shows no change (ADR-0466). An import
+	// shows what the server holds, and a default stays null there too.
+	if !dst.HideURL.IsNull() || imported && p.HideURL {
+		dst.HideURL = types.BoolValue(p.HideURL)
+	}
+	if !dst.AuthMethod.IsNull() || imported {
+		applyHTTPAuth(p.HTTPAuth, dst.httpAuth())
+	}
 	// The contract states no type for the payload, so it decodes as any: an
 	// object is a map, and null is nil.
 	payload, _ := p.Payload.(map[string]any)

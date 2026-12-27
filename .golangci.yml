@@ -6,9 +6,20 @@ run:
 linters:
   enable:
     - errcheck
+    - exhaustruct_v5  # a request the server reads as a whole names every field
     - govet
     - ineffassign
     - staticcheck
     - unused
   # api/ is written by cmd/apigen of the app; golangci-lint skips it by the
   # generated header each file opens with.
+
+  settings:
+    # Explicit mode checks only a struct literal marked //exhaustruct:enforce, as
+    # .golangci.yml of the app does. The server clears a setting that an update
+    # leaves out, so the literal of a project's settings and of each channel
+    # type's params carries the mark, and a field that the contract gains fails
+    # the lint until the provider sets it. The mark covers the literal that starts
+    # on the next line, and not a nested one.
+    exhaustruct_v5:
+      explicit-mode: true

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -249,4 +250,116 @@ func TestAccProject_timeRangeRefusedAtPlan(t *testing.T) {
 			{Config: testAccProjectConfig(orgName, "acc-project-time-range"), PlanOnly: true},
 		},
 	})
+}
+
+// TestAccProject_keepsSettingsMadeOutsideTerraform turns on two settings through the API, as the
+// UI does, that the configuration does not state. A rename keeps both, and the plan after it is
+// empty. A configuration that states them owns them, their off values included. It verifies
+// terraform:QS-4.
+func TestAccProject_keepsSettingsMadeOutsideTerraform(t *testing.T) {
+	const orgName = "acc-project-keep-org"
+	var projectID string
+	withSettings := func(settings string) string {
+		return fmt.Sprintf(`
+resource "uptrace_org" "test" {
+  name = %q
+}
+
+resource "uptrace_project" "test" {
+  org_id = uptrace_org.test.id
+  name   = "acc-project-keep-renamed"
+  %s
+}
+`, orgName, settings)
+	}
+	stored := func(skip bool, labels ...string) resource.TestCheckFunc {
+		return func(*terraform.State) error {
+			project := getProject(t, projectID)
+			if project.SkipMessageAttrs != skip || !slices.Equal(project.HaReplicaLabels, labels) {
+				return fmt.Errorf("the server holds skipMessageAttrs=%t haReplicaLabels=%q, want %t %q",
+					project.SkipMessageAttrs, project.HaReplicaLabels, skip, labels)
+			}
+			return nil
+		}
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testutil.PreCheck(t) },
+		ProtoV6ProviderFactories: testutil.ProtoV6ProviderFactories,
+		CheckDestroy:             testAccCheckProjectDestroy(t),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccProjectConfig(orgName, "acc-project-keep"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					captureProjectID("uptrace_project.test", &projectID),
+					resource.TestCheckResourceAttr("uptrace_project.test", "skip_message_attrs", "false"),
+					resource.TestCheckResourceAttr("uptrace_project.test", "ha_replica_labels.#", "0"),
+				),
+			},
+			{
+				PreConfig: func() {
+					skip := true
+					id := parseProjectID(t, projectID)
+					_, err := testutil.TestAccClient(t).API.UpdateProject(context.Background(),
+						api.UpdateProjectRequest{ProjectID: id},
+						api.ProjectUpdateRequest{ProjectCreateRequest: api.ProjectCreateRequest{
+							Name:             "acc-project-keep",
+							SkipMessageAttrs: &skip,
+							HaReplicaLabels:  &[]string{"replica", "cluster"},
+						}})
+					if err != nil {
+						t.Fatalf("setting the project settings through the API: %v", err)
+					}
+				},
+				Config: testAccProjectConfig(orgName, "acc-project-keep-renamed"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("uptrace_project.test", "name", "acc-project-keep-renamed"),
+					resource.TestCheckResourceAttr("uptrace_project.test", "skip_message_attrs", "true"),
+					resource.TestCheckResourceAttr("uptrace_project.test", "ha_replica_labels.0", "replica"),
+					resource.TestCheckResourceAttr("uptrace_project.test", "ha_replica_labels.1", "cluster"),
+					stored(true, "replica", "cluster"),
+				),
+			},
+			{Config: testAccProjectConfig(orgName, "acc-project-keep-renamed"), PlanOnly: true},
+			{
+				Config: withSettings(`ha_replica_labels = ["pod"]`),
+				Check:  stored(true, "pod"),
+			},
+			{
+				Config: withSettings("skip_message_attrs = false\n  ha_replica_labels = []"),
+				Check:  stored(false),
+			},
+			{
+				ResourceName:      "uptrace_project.test",
+				ImportState:       true,
+				ImportStateVerify: true,
+				ImportStateIdFunc: func(s *terraform.State) (string, error) {
+					rs, ok := s.RootModule().Resources["uptrace_project.test"]
+					if !ok {
+						return "", fmt.Errorf("uptrace_project.test not found in state")
+					}
+					return fmt.Sprintf("%s:%s", rs.Primary.Attributes["org_id"], rs.Primary.ID), nil
+				},
+			},
+		},
+	})
+}
+
+func parseProjectID(t *testing.T, projectID string) uint32 {
+	t.Helper()
+	id, err := strconv.ParseUint(projectID, 10, 32)
+	if err != nil {
+		t.Fatalf("invalid project ID %q: %v", projectID, err)
+	}
+	return uint32(id)
+}
+
+func getProject(t *testing.T, projectID string) api.Project {
+	t.Helper()
+	out, err := testutil.TestAccClient(t).API.GetProject(context.Background(),
+		api.GetProjectRequest{ProjectID: parseProjectID(t, projectID)})
+	if err != nil {
+		t.Fatalf("reading project %s: %v", projectID, err)
+	}
+	return out.Project
 }

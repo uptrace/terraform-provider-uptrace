@@ -38,6 +38,7 @@ func storedWebhook() *webhookChannelModel {
 // channel it creates or changes (channelModifyPlan).
 func TestModifyPlan_validatesOnTheServer(t *testing.T) {
 	const (
+		readPath   = "GET /internal/v1/projects/21/notification-channels/7"
 		createPath = "POST /internal/v1/projects/21/notification-channels/validate"
 		updatePath = "POST /internal/v1/projects/21/notification-channels/7/validate"
 	)
@@ -53,11 +54,12 @@ func TestModifyPlan_validatesOnTheServer(t *testing.T) {
 		require.Equal(t, []string{createPath}, plan(t, srv, nil, webhookPlan("hook")))
 	})
 
+	// The read is for the settings the plan leaves to the server (updateAPI).
 	t.Run("a change asks the update's route", func(t *testing.T) {
 		srv := &plancheck.Server{Answers: []int{http.StatusOK}, OK: webhookAnswer}
 		renamed := storedWebhook()
 		renamed.Name = types.StringValue("renamed")
-		require.Equal(t, []string{updatePath}, plan(t, srv, storedWebhook(), renamed))
+		require.Equal(t, []string{readPath, updatePath}, plan(t, srv, storedWebhook(), renamed))
 	})
 
 	// A changed project_id replaces the channel (RequiresReplace): the old

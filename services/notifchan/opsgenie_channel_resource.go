@@ -178,6 +178,7 @@ func buildOpsgenieRequest(ctx context.Context, m *opsgenieChannelModel) (*channe
 		return nil, diags
 	}
 
+	//exhaustruct:enforce
 	body.Params = api.OpsgenieParams{
 		APIKey:   m.APIKey.ValueString(),
 		Priority: api.OpsgeniePriority(m.Priority.ValueString()),

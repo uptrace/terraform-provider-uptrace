@@ -4,12 +4,9 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
-	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/uptrace/terraform/api"
@@ -25,8 +22,6 @@ var (
 	_ resource.ResourceWithModifyPlan     = &AlertmanagerChannelResource{}
 	_ resource.ResourceWithValidateConfig = &AlertmanagerChannelResource{}
 )
-
-var alertmanagerAuthMethods = []string{"none", "basic_auth", "bearer"}
 
 type AlertmanagerChannelResource struct {
 	client *client.Client
@@ -50,6 +45,12 @@ type alertmanagerChannelModel struct {
 	Token      types.String `tfsdk:"token"`
 }
 
+func (m *alertmanagerChannelModel) httpAuth() httpAuthFields {
+	return httpAuthFields{
+		AuthMethod: &m.AuthMethod, Username: &m.Username, Password: &m.Password, Token: &m.Token,
+	}
+}
+
 var alertmanagerCRUD = channelCRUD[alertmanagerChannelModel]{
 	TypeName:  "alertmanager_channel",
 	ProjectID: func(m *alertmanagerChannelModel) types.String { return m.ProjectID },
@@ -69,27 +70,7 @@ func (r *AlertmanagerChannelResource) Schema(_ context.Context, _ resource.Schem
 		Required:    true,
 		Description: "Alertmanager API endpoint URL.",
 	}
-	attrs["auth_method"] = schema.StringAttribute{
-		Optional:    true,
-		Description: "Authentication method: none, basic_auth, or bearer.",
-		Validators: []validator.String{
-			stringvalidator.OneOf(alertmanagerAuthMethods...),
-		},
-	}
-	attrs["username"] = schema.StringAttribute{
-		Optional:    true,
-		Description: "Username for basic_auth.",
-	}
-	attrs["password"] = schema.StringAttribute{
-		Optional:    true,
-		Sensitive:   true,
-		Description: "Password for basic_auth.",
-	}
-	attrs["token"] = schema.StringAttribute{
-		Optional:    true,
-		Sensitive:   true,
-		Description: "Token for bearer auth.",
-	}
+	addHTTPAuthAttributes(attrs, "")
 	resp.Schema = schema.Schema{
 		Version:     channelSchemaVersion,
 		Description: "Manages an Uptrace Alertmanager notification channel. Requires an app version that serves `/internal/v1/projects/{project_id}/routing-rules`.",
@@ -111,34 +92,7 @@ func (r *AlertmanagerChannelResource) ValidateConfig(ctx context.Context, req re
 }
 
 func runAlertmanagerAuthValidators(cfg *alertmanagerChannelModel, diags *diag.Diagnostics) {
-	if cfg.AuthMethod.IsUnknown() {
-		return
-	}
-	if cfg.AuthMethod.IsNull() {
-		if fieldIsSet(cfg.Username) || fieldIsSet(cfg.Password) || fieldIsSet(cfg.Token) {
-			diags.AddAttributeError(
-				path.Root("auth_method"),
-				"auth_method is required",
-				"auth_method must be set when username, password, or token is set.",
-			)
-		}
-		return
-	}
-
-	switch cfg.AuthMethod.ValueString() {
-	case "basic_auth":
-		requireField(cfg.Username, path.Root("username"), `auth_method is "basic_auth"`, diags)
-		requireField(cfg.Password, path.Root("password"), `auth_method is "basic_auth"`, diags)
-		forbidField(cfg.Token, path.Root("token"), `auth_method is "basic_auth"`, diags)
-	case "bearer":
-		requireField(cfg.Token, path.Root("token"), `auth_method is "bearer"`, diags)
-		forbidField(cfg.Username, path.Root("username"), `auth_method is "bearer"`, diags)
-		forbidField(cfg.Password, path.Root("password"), `auth_method is "bearer"`, diags)
-	case "none":
-		forbidField(cfg.Username, path.Root("username"), `auth_method is "none"`, diags)
-		forbidField(cfg.Password, path.Root("password"), `auth_method is "none"`, diags)
-		forbidField(cfg.Token, path.Root("token"), `auth_method is "none"`, diags)
-	}
+	validateHTTPAuth(cfg.httpAuth(), diags)
 }
 
 // ModifyPlan asks the server whether it would save the channel the plan
@@ -216,13 +170,11 @@ func buildAlertmanagerRequest(ctx context.Context, m *alertmanagerChannelModel) 
 		return nil, diags
 	}
 
-	p := api.AlertmanagerParams{URL: m.URL.ValueString()}
-	p.AuthMethod = api.HTTPAuthMethod(m.AuthMethod.ValueString())
-	p.Username = m.Username.ValueString()
-	p.Password = m.Password.ValueString()
-	p.Token = m.Token.ValueString()
-
-	body.Params = p
+	//exhaustruct:enforce
+	body.Params = api.AlertmanagerParams{
+		HTTPAuth: buildHTTPAuth(m.httpAuth()),
+		URL:      m.URL.ValueString(),
+	}
 
 	return body, diags
 }
@@ -248,10 +200,7 @@ func applyAlertmanagerToModel(ctx context.Context, ch *channelResponse, dst *ale
 		return diags
 	}
 	dst.URL = types.StringValue(p.URL)
-	dst.AuthMethod = tfutil.EnumToValue(&p.AuthMethod)
-	dst.Username = tfutil.StringFromPtr(&p.Username)
-	dst.Password = tfutil.PreserveIfEmpty(p.Password, dst.Password)
-	dst.Token = tfutil.PreserveIfEmpty(p.Token, dst.Token)
+	applyHTTPAuth(p.HTTPAuth, dst.httpAuth())
 
 	return diags
 }

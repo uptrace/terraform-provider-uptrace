@@ -25,3 +25,11 @@ resource "uptrace_webhook_channel" "example" {
     burst    = 200
   }
 }
+
+resource "uptrace_webhook_channel" "bearer" {
+  project_id  = uptrace_project.example.id
+  name        = "alerts-webhook-bearer"
+  url         = "https://example.com/hooks/alert"
+  auth_method = "bearer"
+  token       = "webhook-bearer-token"
+}

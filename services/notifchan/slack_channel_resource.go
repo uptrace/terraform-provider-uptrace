@@ -195,14 +195,13 @@ func buildSlackRequest(ctx context.Context, m *slackChannelModel) (*channelReque
 
 	// The server requires every key; the ones the auth method does not use go
 	// as empty strings.
-	p := api.SlackParams{
+	//exhaustruct:enforce
+	body.Params = api.SlackParams{
 		AuthMethod: api.SlackAuthMethod(m.AuthMethod.ValueString()),
 		WebhookURL: m.WebhookURL.ValueString(),
 		Token:      m.Token.ValueString(),
 		Channel:    m.Channel.ValueString(),
 	}
-
-	body.Params = p
 
 	return body, diags
 }

@@ -40,7 +40,177 @@ func TestBuildWebhookRequest_invalidPayload(t *testing.T) {
 	require.True(t, diags.HasError(), "invalid JSON payload must emit a diagnostic")
 }
 
+func TestBuildWebhookRequest_sendsTheAuthAndHideURL(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		model webhookChannelModel
+		want  string
+	}{
+		{
+			"nothing set",
+			webhookChannelModel{},
+			`{"url": "https://example.com/hook", "payload": null}`,
+		},
+		{
+			"bearer and a hidden URL",
+			webhookChannelModel{
+				AuthMethod: types.StringValue("bearer"), Token: types.StringValue("t"), HideURL: types.BoolValue(true),
+			},
+			`{"url": "https://example.com/hook", "payload": null, "authMethod": "bearer", "token": "t", "hideUrl": true}`,
+		},
+		{
+			"basic auth",
+			webhookChannelModel{
+				AuthMethod: types.StringValue("basic_auth"), Username: types.StringValue("u"), Password: types.StringValue("p"),
+			},
+			`{"url": "https://example.com/hook", "payload": null, "authMethod": "basic_auth", "username": "u", "password": "p"}`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.model.Name = types.StringValue("acc")
+			tc.model.URL = types.StringValue("https://example.com/hook")
+			body, diags := buildWebhookRequest(context.Background(), &tc.model)
+			require.False(t, diags.HasError(), "unexpected errors: %v", diags)
+			raw, err := json.Marshal(body.Params)
+			require.NoError(t, err)
+			require.JSONEq(t, tc.want, string(raw))
+		})
+	}
+}
+
 // --- apply ---
+
+// The state after a read is what a plan compares the configuration with. A setting that a held
+// channel does not state stays null, so an upgrade of the provider plans no change (ADR-0466), and
+// an import shows it.
+func TestApplyWebhookToModel_authAndHideURL(t *testing.T) {
+	const mask = "\u2022\u2022\u2022\u2022\u2022\u2022"
+	for _, tc := range []struct {
+		name  string
+		serve api.WebhookParams
+		prior webhookChannelModel
+		want  webhookChannelModel
+	}{
+		{
+			"the defaults leave an unset configuration null",
+			api.WebhookParams{HTTPAuth: api.HTTPAuth{AuthMethod: api.HTTPAuthMethodNone}},
+			webhookChannelModel{},
+			webhookChannelModel{},
+		},
+		{
+			"the defaults keep the configured spelling",
+			api.WebhookParams{HTTPAuth: api.HTTPAuth{AuthMethod: api.HTTPAuthMethodNone}},
+			webhookChannelModel{AuthMethod: types.StringValue("none"), HideURL: types.BoolValue(false)},
+			webhookChannelModel{AuthMethod: types.StringValue("none"), HideURL: types.BoolValue(false)},
+		},
+		{
+			"a held channel leaves the settings it does not state to the server",
+			api.WebhookParams{HTTPAuth: api.HTTPAuth{AuthMethod: api.HTTPAuthMethodBasicAuth, Username: "u", Password: mask}, HideURL: true},
+			webhookChannelModel{Name: types.StringValue("acc")},
+			webhookChannelModel{},
+		},
+		{
+			"settings made in the UI show for a held channel that states them",
+			api.WebhookParams{HTTPAuth: api.HTTPAuth{AuthMethod: api.HTTPAuthMethodBasicAuth, Username: "u", Password: mask}, HideURL: true},
+			webhookChannelModel{
+				Name: types.StringValue("acc"), AuthMethod: types.StringValue("none"), HideURL: types.BoolValue(false),
+			},
+			webhookChannelModel{
+				AuthMethod: types.StringValue("basic_auth"), Username: types.StringValue("u"), HideURL: types.BoolValue(true),
+			},
+		},
+		{
+			"an import shows the settings made in the UI",
+			api.WebhookParams{HTTPAuth: api.HTTPAuth{AuthMethod: api.HTTPAuthMethodBearer, Token: mask}, HideURL: true},
+			webhookChannelModel{},
+			webhookChannelModel{AuthMethod: types.StringValue("bearer"), HideURL: types.BoolValue(true)},
+		},
+		{
+			"a masked secret keeps the configured one",
+			api.WebhookParams{HTTPAuth: api.HTTPAuth{AuthMethod: api.HTTPAuthMethodBasicAuth, Username: "u", Password: mask}},
+			webhookChannelModel{
+				AuthMethod: types.StringValue("basic_auth"), Username: types.StringValue("u"), Password: types.StringValue("p"),
+			},
+			webhookChannelModel{
+				AuthMethod: types.StringValue("basic_auth"), Username: types.StringValue("u"), Password: types.StringValue("p"),
+			},
+		},
+		{
+			"settings removed in the UI show",
+			api.WebhookParams{HTTPAuth: api.HTTPAuth{AuthMethod: api.HTTPAuthMethodNone}},
+			webhookChannelModel{AuthMethod: types.StringValue("bearer"), Token: types.StringValue("t"), HideURL: types.BoolValue(true)},
+			webhookChannelModel{AuthMethod: types.StringValue("none"), Token: types.StringValue("t"), HideURL: types.BoolValue(false)},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.serve.URL = "https://example.com/hook"
+			if tc.serve.HideURL {
+				tc.serve.URL = mask
+			}
+			raw, err := json.Marshal(tc.serve)
+			require.NoError(t, err)
+
+			dst := tc.prior
+			dst.URL = types.StringValue("https://example.com/hook")
+			diags := applyWebhookToModel(context.Background(), &channelResponse{Type: "webhook", Params: raw}, &dst)
+			require.False(t, diags.HasError(), "unexpected errors: %v", diags)
+
+			require.Equal(t, "https://example.com/hook", dst.URL.ValueString())
+			require.Equal(t, tc.want.HideURL, dst.HideURL)
+			require.Equal(t, tc.want.AuthMethod, dst.AuthMethod)
+			require.Equal(t, tc.want.Username, dst.Username)
+			require.Equal(t, tc.want.Password, dst.Password)
+			require.Equal(t, tc.want.Token, dst.Token)
+		})
+	}
+}
+
+// An update sends back the stored settings that the plan does not state, and no others.
+func TestKeepUnstatedWebhookParams(t *testing.T) {
+	const (
+		url  = "https://example.com/hook"
+		mask = "\u2022\u2022\u2022\u2022\u2022\u2022"
+	)
+	for _, tc := range []struct {
+		name   string
+		stored string
+		plan   webhookChannelModel
+		want   string
+	}{
+		{
+			"unstated settings go back as they are stored",
+			`{"url": "` + mask + `", "hideUrl": true, "authMethod": "bearer", "token": "` + mask + `", "payload": ["ops", "oncall"]}`,
+			webhookChannelModel{},
+			`{"url": "` + url + `", "hideUrl": true, "authMethod": "bearer", "token": "` + mask + `", "payload": ["ops", "oncall"]}`,
+		},
+		{
+			"stated settings replace the stored ones",
+			`{"url": "` + mask + `", "hideUrl": true, "authMethod": "bearer", "token": "` + mask + `", "payload": "text"}`,
+			webhookChannelModel{
+				HideURL: types.BoolValue(false), AuthMethod: types.StringValue("none"), Payload: types.StringValue(`{"k": "v"}`),
+			},
+			`{"url": "` + url + `", "authMethod": "none", "payload": {"k": "v"}}`,
+		},
+		{
+			"an object payload goes, because the state held it and the plan shows its removal",
+			`{"url": "` + url + `", "authMethod": "none", "payload": {"k": "v"}}`,
+			webhookChannelModel{},
+			`{"url": "` + url + `", "authMethod": "none", "payload": null}`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.plan.Name = types.StringValue("acc")
+			tc.plan.URL = types.StringValue(url)
+			body, diags := buildWebhookRequest(context.Background(), &tc.plan)
+			require.False(t, diags.HasError(), "unexpected errors: %v", diags)
+			require.NoError(t, keepUnstatedWebhookParams(
+				&channelResponse{Type: "webhook", Params: json.RawMessage(tc.stored)}, &tc.plan, body))
+			raw, err := json.Marshal(body.Params)
+			require.NoError(t, err)
+			require.JSONEq(t, tc.want, string(raw))
+		})
+	}
+}
 
 // When the user did not set a payload, state must stay null even if the
 // backend echoes an empty object — otherwise plan-after-apply produces

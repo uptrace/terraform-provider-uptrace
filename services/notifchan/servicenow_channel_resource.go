@@ -205,24 +205,23 @@ func buildServicenowRequest(ctx context.Context, m *servicenowChannelModel) (*ch
 		return nil, diags
 	}
 
-	p := api.ServicenowParams{
-		URL:      m.URL.ValueString(),
-		Username: m.Username.ValueString(),
-		Password: m.Password.ValueString(),
+	//exhaustruct:enforce
+	body.Params = api.ServicenowParams{
+		URL:         m.URL.ValueString(),
+		Username:    m.Username.ValueString(),
+		Password:    m.Password.ValueString(),
+		Category:    m.Category.ValueString(),
+		Subcategory: m.Subcategory.ValueString(),
+		Impact:      api.ServicenowImpact(m.Impact.ValueString()),
+		Urgency:     api.ServicenowUrgency(m.Urgency.ValueString()),
+		Severity:    api.ServicenowSeverity(m.Severity.ValueString()),
+		CallerID:    m.CallerID.ValueString(),
+		Group:       m.Group.ValueString(),
+		AssignedTo:  m.AssignedTo.ValueString(),
+		OpenedBy:    m.OpenedBy.ValueString(),
+		Notify:      api.ServicenowNotify(m.Notify.ValueString()),
+		DueDate:     m.DueDate.ValueString(),
 	}
-	p.Category = m.Category.ValueString()
-	p.Subcategory = m.Subcategory.ValueString()
-	p.Impact = api.ServicenowImpact(m.Impact.ValueString())
-	p.Urgency = api.ServicenowUrgency(m.Urgency.ValueString())
-	p.Severity = api.ServicenowSeverity(m.Severity.ValueString())
-	p.CallerID = m.CallerID.ValueString()
-	p.Group = m.Group.ValueString()
-	p.AssignedTo = m.AssignedTo.ValueString()
-	p.OpenedBy = m.OpenedBy.ValueString()
-	p.Notify = api.ServicenowNotify(m.Notify.ValueString())
-	p.DueDate = m.DueDate.ValueString()
-
-	body.Params = p
 
 	return body, diags
 }

@@ -76,3 +76,42 @@ func TestAccAlertmanagerChannel_basicAuth(t *testing.T) {
 		},
 	})
 }
+
+// TestAccAlertmanagerChannel_noAuth creates a channel that states no auth_method. The server
+// answers none for it, and the state keeps the null of the plan, or the apply fails as inconsistent.
+func TestAccAlertmanagerChannel_noAuth(t *testing.T) {
+	const config = `
+resource "uptrace_org" "test" {
+  name = "acc-am-none-org"
+}
+
+resource "uptrace_project" "test" {
+  org_id = uptrace_org.test.id
+  name   = "acc-am-none-project"
+}
+
+resource "uptrace_alertmanager_channel" "test" {
+  project_id = uptrace_project.test.id
+  name       = "acc-am-none"
+  url        = "https://alertmanager.example.com/api/v2/alerts"
+}
+`
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testutil.PreCheck(t) },
+		ProtoV6ProviderFactories: testutil.ProtoV6ProviderFactories,
+		CheckDestroy:             testAccCheckChannelDestroy(t, "uptrace_alertmanager_channel"),
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check:  resource.TestCheckNoResourceAttr("uptrace_alertmanager_channel.test", "auth_method"),
+			},
+			{Config: config, PlanOnly: true},
+			{
+				ResourceName:      "uptrace_alertmanager_channel.test",
+				ImportState:       true,
+				ImportStateVerify: true,
+				ImportStateIdFunc: importStateIDFunc("uptrace_alertmanager_channel.test"),
+			},
+		},
+	})
+}

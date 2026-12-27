@@ -158,6 +158,7 @@ func buildPagerdutyRequest(ctx context.Context, m *pagerdutyChannelModel) (*chan
 		return nil, diags
 	}
 
+	//exhaustruct:enforce
 	body.Params = api.PagerdutyParams{
 		RoutingKey: m.RoutingKey.ValueString(),
 		Severity:   api.PagerdutySeverity(m.Severity.ValueString()),

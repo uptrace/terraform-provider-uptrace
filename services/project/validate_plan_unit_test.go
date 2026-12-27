@@ -15,8 +15,9 @@ func projectPlan(name string) *projectModel {
 		ID: types.StringNull(), OrgID: types.StringValue("3"), Name: types.StringValue(name),
 		GroupByEnv: types.BoolNull(), GroupFuncsByService: types.BoolNull(), SemconvVersion: types.StringNull(),
 		SkipMonitorStatusEmails: types.BoolNull(), SkipMonitorDisabledEmails: types.BoolNull(),
-		SkipMonitorFailingEmails: types.BoolNull(),
-		SpanTimeRange:            types.StringNull(), LogTimeRange: types.StringNull(), EventTimeRange: types.StringNull(),
+		SkipMonitorFailingEmails: types.BoolNull(), SkipMessageAttrs: types.BoolNull(),
+		HAReplicaLabels: types.ListNull(types.StringType),
+		SpanTimeRange:   types.StringNull(), LogTimeRange: types.StringNull(), EventTimeRange: types.StringNull(),
 		SpanRetention: types.StringValue("1s"), LogRetention: types.StringNull(), EventRetention: types.StringNull(),
 		MetricRetention: types.StringNull(), ProfileRetention: types.StringNull(),
 	}

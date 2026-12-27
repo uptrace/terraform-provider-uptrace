@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -36,6 +37,8 @@ func projectResourceTestSchema(t *testing.T) resource.SchemaResponse {
 
 func projectResourceTestState(t *testing.T, m projectModel) tfsdk.State {
 	t.Helper()
+	// The zero List has no element type, which the schema refuses.
+	m.HAReplicaLabels = types.ListNull(types.StringType)
 
 	schemaResp := projectResourceTestSchema(t)
 	state := tfsdk.State{Schema: schemaResp.Schema}
@@ -47,6 +50,7 @@ func projectResourceTestState(t *testing.T, m projectModel) tfsdk.State {
 
 func projectResourceTestPlan(t *testing.T, m projectModel) tfsdk.Plan {
 	t.Helper()
+	m.HAReplicaLabels = types.ListNull(types.StringType)
 
 	schemaResp := projectResourceTestSchema(t)
 	plan := tfsdk.Plan{Schema: schemaResp.Schema}
@@ -66,6 +70,8 @@ func TestProjectToModel_fullPayload(t *testing.T) {
 		SkipMonitorStatusEmails:  true,
 		SkipMonitorFailingEmails: true,
 		SemconvVersion:           api.SemconvVersionV1330,
+		SkipMessageAttrs:         true,
+		HaReplicaLabels:          []string{"replica", "cluster"},
 	}}}
 	var m projectModel
 
@@ -80,6 +86,68 @@ func TestProjectToModel_fullPayload(t *testing.T) {
 	require.True(t, m.SkipMonitorStatusEmails.ValueBool())
 	require.False(t, m.SkipMonitorDisabledEmails.ValueBool())
 	require.True(t, m.SkipMonitorFailingEmails.ValueBool())
+	require.True(t, m.SkipMessageAttrs.ValueBool())
+	require.Equal(t, labelList("replica", "cluster"), m.HAReplicaLabels)
+}
+
+func labelList(labels ...string) types.List {
+	elems := make([]attr.Value, 0, len(labels))
+	for _, label := range labels {
+		elems = append(elems, types.StringValue(label))
+	}
+	return types.ListValueMust(types.StringType, elems)
+}
+
+// The server answers null or [] for a project that names no label. A null in the state would
+// differ from a configured [] and fail its apply.
+func TestProjectToModel_noReplicaLabelsIsAnEmptyList(t *testing.T) {
+	for _, labels := range [][]string{nil, {}} {
+		var m projectModel
+		projectToModel(&api.Project{ProjectWithPerms: api.ProjectWithPerms{ProjectSummary: api.ProjectSummary{
+			HaReplicaLabels: labels,
+		}}}, &m)
+		require.Equal(t, labelList(), m.HAReplicaLabels)
+	}
+}
+
+// The server keeps the stored setting for an absent key, so the off value of each of the two
+// settings must reach the wire, and a value the plan does not know must not.
+func TestProjectRequestFields_sendsTheOffValueOfAKeptSetting(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		skip types.Bool
+		list types.List
+		want string
+	}{
+		{
+			"on", types.BoolValue(true), labelList("replica", "cluster"),
+			`{"name": "api", "skipMessageAttrs": true, "haReplicaLabels": ["replica", "cluster"]}`,
+		},
+		{
+			"off", types.BoolValue(false), labelList(),
+			`{"name": "api", "skipMessageAttrs": false, "haReplicaLabels": []}`,
+		},
+		{"null", types.BoolNull(), types.ListNull(types.StringType), `{"name": "api"}`},
+		{"unknown", types.BoolUnknown(), types.ListUnknown(types.StringType), `{"name": "api"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body, err := projectRequestFields(&projectModel{
+				Name: types.StringValue("api"), SkipMessageAttrs: tc.skip, HAReplicaLabels: tc.list,
+			})
+			require.NoError(t, err)
+			raw, err := json.Marshal(body)
+			require.NoError(t, err)
+			require.JSONEq(t, tc.want, string(raw))
+		})
+	}
+}
+
+func TestProjectRequestFields_refusesANullReplicaLabel(t *testing.T) {
+	_, err := projectRequestFields(&projectModel{
+		Name:            types.StringValue("api"),
+		HAReplicaLabels: types.ListValueMust(types.StringType, []attr.Value{types.StringNull()}),
+	})
+	require.ErrorContains(t, err, "ha_replica_labels")
 }
 
 func TestProjectToModel_retentionAndTimeRangeNotOverwritten(t *testing.T) {

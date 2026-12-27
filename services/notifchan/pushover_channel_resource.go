@@ -167,20 +167,15 @@ func buildPushoverRequest(ctx context.Context, m *pushoverChannelModel) (*channe
 		return nil, diags
 	}
 
-	p := api.PushoverParams{
-		Token:   m.Token.ValueString(),
-		UserKey: m.UserKey.ValueString(),
-	}
-	// The server requires both keys; an unset one goes as its zero value,
+	// The server requires priority and sound; an unset one goes as its zero value,
 	// which Pushover reads as normal priority and the user's default sound.
-	if !m.Priority.IsNull() && !m.Priority.IsUnknown() {
-		p.Priority = int(m.Priority.ValueInt64())
+	//exhaustruct:enforce
+	body.Params = api.PushoverParams{
+		Token:    m.Token.ValueString(),
+		UserKey:  m.UserKey.ValueString(),
+		Priority: int(m.Priority.ValueInt64()),
+		Sound:    m.Sound.ValueString(),
 	}
-	if !m.Sound.IsNull() && !m.Sound.IsUnknown() {
-		p.Sound = m.Sound.ValueString()
-	}
-
-	body.Params = p
 
 	return body, diags
 }

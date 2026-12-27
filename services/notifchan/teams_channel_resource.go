@@ -146,6 +146,7 @@ func buildTeamsRequest(ctx context.Context, m *teamsChannelModel) (*channelReque
 		return nil, diags
 	}
 
+	//exhaustruct:enforce
 	body.Params = api.TeamsParams{
 		WebhookURL: m.WebhookURL.ValueString(),
 	}

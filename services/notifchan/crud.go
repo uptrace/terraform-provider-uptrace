@@ -27,6 +27,11 @@ type channelCRUD[M any] struct {
 	Name      func(*M) types.String
 	Build     func(context.Context, *M) (*channelRequest, diag.Diagnostics)
 	Apply     func(context.Context, *channelResponse, *M) diag.Diagnostics
+
+	// KeepUnstated copies into an update's body the settings of the stored
+	// channel that the plan leaves to the server. It is nil for a type whose
+	// attributes state every param.
+	KeepUnstated func(stored *channelResponse, plan *M, body *channelRequest) error
 }
 
 // channelRequest is a channel create or update body: the fields every type
@@ -98,6 +103,28 @@ func buildAPI[M any](ctx context.Context, h channelCRUD[M], m *M) (*api.Notifica
 		return nil, diags
 	}
 	return out, diags
+}
+
+// updateAPI converts the body of an update. The server replaces the params with
+// the body's, so when the type has settings that a plan can leave to the server
+// it reads the channel first and sends those back as they are stored.
+func updateAPI[M any](
+	ctx context.Context, c *client.Client, h channelCRUD[M], projectID uint32, channelID uint64, plan *M, body *channelRequest,
+) (*api.NotificationChannelRequest, error) {
+	if h.KeepUnstated != nil {
+		out, err := c.API.GetNotificationChannel(ctx, api.GetNotificationChannelRequest{ProjectID: projectID, ChannelID: channelID})
+		if err != nil {
+			return nil, err
+		}
+		stored, err := channelFromAPI(&out.Channel)
+		if err != nil {
+			return nil, err
+		}
+		if err := h.KeepUnstated(stored, plan, body); err != nil {
+			return nil, err
+		}
+	}
+	return body.toAPI()
 }
 
 func channelCreate[M any](ctx context.Context, c *client.Client, plan *M, h channelCRUD[M]) diag.Diagnostics {
@@ -174,9 +201,14 @@ func channelUpdate[M any](ctx context.Context, c *client.Client, plan *M, h chan
 		return diags
 	}
 
-	body, d := buildAPI(ctx, h, plan)
+	built, d := h.Build(ctx, plan)
 	diags.Append(d...)
 	if diags.HasError() {
+		return diags
+	}
+	body, err := updateAPI(ctx, c, h, projectID, channelID, plan, built)
+	if err != nil {
+		tfutil.AddAPIError(&diags, "update "+h.TypeName+" failed", err)
 		return diags
 	}
 
@@ -193,30 +225,32 @@ func channelUpdate[M any](ctx context.Context, c *client.Client, plan *M, h chan
 }
 
 // channelModifyPlan asks the server's validate route about a channel the plan
-// creates or changes, with the body the apply would send (buildAPI). A create,
-// a replacement included, asks the create's route. A refusal fails the plan
-// (tfutil.CheckPlanOnServer). The route sends no test message, so an address
-// or a token the vendor refuses is still refused only by the apply. It
-// implements ADR-1551.
+// creates or changes, with the body the apply would send (buildAPI, and
+// updateAPI for an update). A create, a replacement included, asks the create's
+// route. A refusal fails the plan (tfutil.CheckPlanOnServer). The route sends no
+// test message, so an address or a token the vendor refuses is still refused
+// only by the apply. It implements ADR-1551.
 func channelModifyPlan[M any](
 	ctx context.Context, c *client.Client, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse, h channelCRUD[M],
 ) {
 	what := strings.ReplaceAll(h.TypeName, "_", " ")
-	request := func(ctx context.Context, plan *M) (uint32, *api.NotificationChannelRequest, diag.Diagnostics) {
+	parseProjectID := func(plan *M) (uint32, diag.Diagnostics) {
 		var diags diag.Diagnostics
 		projectID, err := strconv.ParseUint(h.ProjectID(plan).ValueString(), 10, 32)
 		if err != nil {
 			diags.AddError("invalid project_id", err.Error())
-			return 0, nil, diags
 		}
-		body, d := buildAPI(ctx, h, plan)
-		diags.Append(d...)
-		return uint32(projectID), body, diags
+		return uint32(projectID), diags
 	}
 	tfutil.CheckPlanOnServer(ctx, c, req, resp, tfutil.ServerCheck[M]{
 		ForcesNew: []path.Path{path.Root("project_id")},
 		Create: func(ctx context.Context, plan *M) ([]tfutil.ServerCall, diag.Diagnostics) {
-			projectID, body, diags := request(ctx, plan)
+			projectID, diags := parseProjectID(plan)
+			if diags.HasError() {
+				return nil, diags
+			}
+			body, d := buildAPI(ctx, h, plan)
+			diags.Append(d...)
 			if diags.HasError() {
 				return nil, diags
 			}
@@ -227,7 +261,12 @@ func channelModifyPlan[M any](
 			}}}, diags
 		},
 		Update: func(ctx context.Context, plan, state *M) ([]tfutil.ServerCall, diag.Diagnostics) {
-			projectID, body, diags := request(ctx, plan)
+			projectID, diags := parseProjectID(plan)
+			if diags.HasError() {
+				return nil, diags
+			}
+			built, d := h.Build(ctx, plan)
+			diags.Append(d...)
 			if diags.HasError() {
 				return nil, diags
 			}
@@ -237,7 +276,11 @@ func channelModifyPlan[M any](
 				return nil, diags
 			}
 			return []tfutil.ServerCall{{What: what, Send: func(ctx context.Context) error {
-				_, err := c.API.ValidateNotificationChannelUpdate(ctx,
+				body, err := updateAPI(ctx, c, h, projectID, channelID, plan, built)
+				if err != nil {
+					return err
+				}
+				_, err = c.API.ValidateNotificationChannelUpdate(ctx,
 					api.ValidateNotificationChannelUpdateRequest{ProjectID: projectID, ChannelID: channelID}, *body)
 				return err
 			}}}, diags

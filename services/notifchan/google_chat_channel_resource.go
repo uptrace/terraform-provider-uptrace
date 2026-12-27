@@ -146,6 +146,7 @@ func buildGoogleChatRequest(ctx context.Context, m *googleChatChannelModel) (*ch
 		return nil, diags
 	}
 
+	//exhaustruct:enforce
 	body.Params = api.GoogleChatParams{
 		WebhookURL: m.WebhookURL.ValueString(),
 	}

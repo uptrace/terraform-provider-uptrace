@@ -6,11 +6,13 @@ import (
 	"strconv"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -42,8 +44,11 @@ type projectModel struct {
 
 	GroupByEnv          types.Bool `tfsdk:"group_by_env"`
 	GroupFuncsByService types.Bool `tfsdk:"group_funcs_by_service"`
+	SkipMessageAttrs    types.Bool `tfsdk:"skip_message_attrs"`
 
 	SemconvVersion types.String `tfsdk:"semconv_version"`
+
+	HAReplicaLabels types.List `tfsdk:"ha_replica_labels"`
 
 	SkipMonitorStatusEmails   types.Bool `tfsdk:"skip_monitor_status_emails"`
 	SkipMonitorDisabledEmails types.Bool `tfsdk:"skip_monitor_disabled_emails"`
@@ -90,6 +95,19 @@ func (r *ProjectResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 			stringvalidator.OneOf("none", "v1.25.0", "v1.33.0"),
 		},
 	}
+	// A list and not a set: the server mixes the labels into the replica of a
+	// sample in their order, so a set, which Terraform sorts, would change the
+	// replica of each stored series on the next update.
+	haReplicaLabelsAttr := schema.ListAttribute{
+		ElementType: types.StringType,
+		Optional:    true,
+		Computed:    true,
+		Description: "Attribute keys that name the replica of an HA Prometheus pair, so that Uptrace stores the samples of one replica only. " +
+			"At most 8. An empty list names none. Omit it to keep the labels that the project has. Requires an app version v2.1.0 or later.",
+		PlanModifiers: []planmodifier.List{
+			listplanmodifier.UseStateForUnknown(),
+		},
+	}
 	optionalDuration := func(desc string) schema.StringAttribute {
 		return schema.StringAttribute{
 			Optional:    true,
@@ -125,7 +143,9 @@ func (r *ProjectResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 			},
 			"group_by_env":                 optionalComputedBool("Group spans by deployment environment."),
 			"group_funcs_by_service":       optionalComputedBool("Group functions by service name."),
+			"skip_message_attrs":           optionalComputedBool("Read no key=value pairs from a log or exception message that no grouping rule matches, so none becomes an attribute. Omit it to keep the setting that the project has. Requires an app version v2.1.0 or later."),
 			"semconv_version":              semconvVersionAttr,
+			"ha_replica_labels":            haReplicaLabelsAttr,
 			"skip_monitor_status_emails":   optionalComputedBool("Send no email when a monitor of the project changes status."),
 			"skip_monitor_disabled_emails": optionalComputedBool("Send no email when the server disables a monitor of the project."),
 			"skip_monitor_failing_emails":  optionalComputedBool("Send no email when the checks of the project's monitors keep failing, and none when they work again. Requires an app version v2.3.0 or later: an older server refuses the key."),
@@ -376,46 +396,66 @@ func (r *ProjectResource) ImportState(ctx context.Context, req resource.ImportSt
 // projectRequestFields builds the fields a project create and a project update
 // share. The server refuses a key its request does not list, so every field
 // here exists in both.
+//
+// The server writes the zero value for most keys that an update omits, so a
+// field this function forgot would clear a setting made in the UI. The mark on
+// the literal fails the lint when the contract gains a field.
 func projectRequestFields(m *projectModel) (api.ProjectCreateRequest, error) {
-	body := api.ProjectCreateRequest{
-		Name: m.Name.ValueString(),
+	labels, err := stringsPtrIfSet(m.HAReplicaLabels)
+	if err != nil {
+		return api.ProjectCreateRequest{}, fmt.Errorf("ha_replica_labels: %w", err)
 	}
 
-	body.GroupByEnv = boolPtrIfSet(m.GroupByEnv)
-	body.GroupFuncsByService = boolPtrIfSet(m.GroupFuncsByService)
-	body.SkipMonitorStatusEmails = boolPtrIfSet(m.SkipMonitorStatusEmails)
-	body.SkipMonitorDisabledEmails = boolPtrIfSet(m.SkipMonitorDisabledEmails)
 	// A server before v2.3.0 refuses this key, and its answer leaves the attribute
 	// false in the state. Both requests write the whole project, so a server that
 	// knows the key reads an omitted one as false.
+	var skipFailingEmails *bool
 	if m.SkipMonitorFailingEmails.ValueBool() {
-		body.SkipMonitorFailingEmails = boolPtrIfSet(m.SkipMonitorFailingEmails)
+		skipFailingEmails = boolPtrIfSet(m.SkipMonitorFailingEmails)
 	}
 
+	var semconvVersion *api.SemconvVersion
 	if !m.SemconvVersion.IsNull() && !m.SemconvVersion.IsUnknown() {
 		v := api.SemconvVersion(m.SemconvVersion.ValueString())
-		body.SemconvVersion = &v
+		semconvVersion = &v
 	}
 
+	var spans, logs, events, metrics, profiles *int64
 	for _, f := range []struct {
 		name string
 		src  types.String
 		dst  **int64
 	}{
-		{"span_retention", m.SpanRetention, &body.SpanRetention},
-		{"log_retention", m.LogRetention, &body.LogRetention},
-		{"event_retention", m.EventRetention, &body.EventRetention},
-		{"metric_retention", m.MetricRetention, &body.MetricRetention},
-		{"profile_retention", m.ProfileRetention, &body.ProfileRetention},
+		{"span_retention", m.SpanRetention, &spans},
+		{"log_retention", m.LogRetention, &logs},
+		{"event_retention", m.EventRetention, &events},
+		{"metric_retention", m.MetricRetention, &metrics},
+		{"profile_retention", m.ProfileRetention, &profiles},
 	} {
 		v, err := durationMillisPtrIfSet(f.src)
 		if err != nil {
-			return body, fmt.Errorf("%s: %w", f.name, err)
+			return api.ProjectCreateRequest{}, fmt.Errorf("%s: %w", f.name, err)
 		}
 		*f.dst = v
 	}
 
-	return body, nil
+	//exhaustruct:enforce
+	return api.ProjectCreateRequest{
+		Name:                      m.Name.ValueString(),
+		GroupByEnv:                boolPtrIfSet(m.GroupByEnv),
+		GroupFuncsByService:       boolPtrIfSet(m.GroupFuncsByService),
+		SkipMessageAttrs:          boolPtrIfSet(m.SkipMessageAttrs),
+		SkipMonitorStatusEmails:   boolPtrIfSet(m.SkipMonitorStatusEmails),
+		SkipMonitorDisabledEmails: boolPtrIfSet(m.SkipMonitorDisabledEmails),
+		SkipMonitorFailingEmails:  skipFailingEmails,
+		SemconvVersion:            semconvVersion,
+		HaReplicaLabels:           labels,
+		SpanRetention:             spans,
+		LogRetention:              logs,
+		EventRetention:            events,
+		MetricRetention:           metrics,
+		ProfileRetention:          profiles,
+	}, nil
 }
 
 // viewSettingsRequest returns the PATCH body for the default query time
@@ -478,6 +518,23 @@ func boolPtrIfSet(v types.Bool) *bool {
 	return &b
 }
 
+// stringsPtrIfSet returns the strings of v, and nil when v is null or unknown.
+// A pointer to an empty list sends the empty list, which clears the setting.
+func stringsPtrIfSet(v types.List) (*[]string, error) {
+	if v.IsNull() || v.IsUnknown() {
+		return nil, nil
+	}
+	out := make([]string, 0, len(v.Elements()))
+	for _, elem := range v.Elements() {
+		s, ok := elem.(types.String)
+		if !ok || s.IsNull() || s.IsUnknown() {
+			return nil, fmt.Errorf("each element must be a known string, got %s", elem)
+		}
+		out = append(out, s.ValueString())
+	}
+	return &out, nil
+}
+
 func durationMillisPtrIfSet(v types.String) (*int64, error) {
 	if v.IsNull() || v.IsUnknown() {
 		return nil, nil
@@ -523,10 +580,19 @@ func projectToModel(p *api.Project, m *projectModel) {
 
 	m.GroupByEnv = types.BoolValue(p.GroupByEnv)
 	m.GroupFuncsByService = types.BoolValue(p.GroupFuncsByService)
+	m.SkipMessageAttrs = types.BoolValue(p.SkipMessageAttrs)
 	m.SkipMonitorStatusEmails = types.BoolValue(p.SkipMonitorStatusEmails)
 	m.SkipMonitorDisabledEmails = types.BoolValue(p.SkipMonitorDisabledEmails)
 	m.SkipMonitorFailingEmails = types.BoolValue(p.SkipMonitorFailingEmails)
 	m.SemconvVersion = types.StringValue(string(p.SemconvVersion))
+
+	// The server answers null or an empty list for no labels. Either is an empty
+	// list here, so that a configured [] matches the state after the apply.
+	labels := make([]attr.Value, 0, len(p.HaReplicaLabels))
+	for _, label := range p.HaReplicaLabels {
+		labels = append(labels, types.StringValue(label))
+	}
+	m.HAReplicaLabels = types.ListValueMust(types.StringType, labels)
 
 	// Intentionally do NOT populate the time ranges and retentions from the
 	// API response. Those attributes are Optional-only in the schema (no

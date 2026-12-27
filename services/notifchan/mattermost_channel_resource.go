@@ -146,6 +146,7 @@ func buildMattermostRequest(ctx context.Context, m *mattermostChannelModel) (*ch
 		return nil, diags
 	}
 
+	//exhaustruct:enforce
 	body.Params = api.MattermostParams{
 		WebhookURL: m.WebhookURL.ValueString(),
 	}

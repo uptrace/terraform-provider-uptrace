@@ -215,6 +215,7 @@ func buildEmailRequest(ctx context.Context, m *emailChannelModel) (*channelReque
 	if diags.HasError() {
 		return nil, diags
 	}
+	//exhaustruct:enforce
 	body.Params = api.EmailParams{
 		Everyone: m.Everyone.ValueBool(),
 		TeamIDs:  teamIDs,

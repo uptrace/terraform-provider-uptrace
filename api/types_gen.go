@@ -2138,7 +2138,8 @@ type ProjectCreateRequest struct {
 
 	// When true, a log or exception message that no grouping rule matches is not read for
 	// key=value pairs, so none becomes an attribute or sets the trace id, span id or time. The
-	// captures of a matching rule still apply. False by default.
+	// captures of a matching rule still apply. False by default. On an update, absent keeps
+	// the current setting, and false turns it off.
 	SkipMessageAttrs *bool `json:"skipMessageAttrs,omitzero"`
 
 	// When true, the project sends no email when a user pauses or resumes a monitor. False by
@@ -2157,9 +2158,9 @@ type ProjectCreateRequest struct {
 	// none applies no normalization.
 	SemconvVersion *SemconvVersion `json:"semconvVersion,omitzero"`
 
-	// The attribute keys that name the replica of an HA Prometheus pair. An absent or empty
-	// list names none.
-	HaReplicaLabels []string `json:"haReplicaLabels,omitempty"`
+	// The attribute keys that name the replica of an HA Prometheus pair. An empty list names
+	// none. On an update, absent keeps the current list.
+	HaReplicaLabels *[]string `json:"haReplicaLabels,omitzero"`
 
 	// The project's own span retention override, in milliseconds. Zero inherits the deployment
 	// default.

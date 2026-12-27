@@ -151,6 +151,7 @@ func buildIncidentioRequest(ctx context.Context, m *incidentioChannelModel) (*ch
 		return nil, diags
 	}
 
+	//exhaustruct:enforce
 	body.Params = api.IncidentioParams{
 		URL:    m.URL.ValueString(),
 		APIKey: m.APIKey.ValueString(),

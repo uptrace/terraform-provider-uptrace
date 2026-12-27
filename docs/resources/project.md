@@ -40,11 +40,13 @@ resource "uptrace_project" "example" {
 - `event_time_range` (String) Default event query time range. Omit to use the server default. Duration string; stdlib units (ns, us, ms, s, m, h) plus d (day) and w (week).
 - `group_by_env` (Boolean) Group spans by deployment environment.
 - `group_funcs_by_service` (Boolean) Group functions by service name.
+- `ha_replica_labels` (List of String) Attribute keys that name the replica of an HA Prometheus pair, so that Uptrace stores the samples of one replica only. At most 8. An empty list names none. Omit it to keep the labels that the project has. Requires an app version v2.1.0 or later.
 - `log_retention` (String) Log retention duration. Omit to use the server default. Duration string; stdlib units (ns, us, ms, s, m, h) plus d (day) and w (week).
 - `log_time_range` (String) Default log query time range. Omit to use the server default. Duration string; stdlib units (ns, us, ms, s, m, h) plus d (day) and w (week).
 - `metric_retention` (String) Metric retention duration. Omit to use the server default. Duration string; stdlib units (ns, us, ms, s, m, h) plus d (day) and w (week).
 - `profile_retention` (String) Profile retention duration. Omit to use the server default. Duration string; stdlib units (ns, us, ms, s, m, h) plus d (day) and w (week).
 - `semconv_version` (String) Semantic conventions version. One of: none, v1.25.0, v1.33.0.
+- `skip_message_attrs` (Boolean) Read no key=value pairs from a log or exception message that no grouping rule matches, so none becomes an attribute. Omit it to keep the setting that the project has. Requires an app version v2.1.0 or later.
 - `skip_monitor_disabled_emails` (Boolean) Send no email when the server disables a monitor of the project.
 - `skip_monitor_failing_emails` (Boolean) Send no email when the checks of the project's monitors keep failing, and none when they work again. Requires an app version v2.3.0 or later: an older server refuses the key.
 - `skip_monitor_status_emails` (Boolean) Send no email when a monitor of the project changes status.
