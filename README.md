@@ -430,8 +430,9 @@ a monitor into the resource of another type fails and names the right one.
 
 Delivers the events of the alerts it matches to notification channels. An alert matches when its
 monitor is in the rule's scope, it satisfies every one of its `matchers`, and the `expression` holds.
-Every rule that matches an alert delivers, so rules have no order. Requires an app version that
-serves `/internal/v1/projects/{project_id}/routing-rules`.
+Every active rule that matches an alert delivers, so rules have no order. A rule paused in Uptrace
+delivers nothing until it resumes, and this resource does not show the pause. Requires an app version
+that serves `/internal/v1/projects/{project_id}/routing-rules`.
 
 | Field        | Type            | Required | Description                                                                 |
 |--------------|-----------------|----------|-----------------------------------------------------------------------------|

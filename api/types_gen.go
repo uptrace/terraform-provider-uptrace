@@ -363,7 +363,8 @@ type BaseMonitor struct {
 	CheckDiagnosis *CheckDiagnosis `json:"checkDiagnosis,omitzero"`
 
 	// The channels of the routing rules whose scope names the monitor, each once, in ID order.
-	// A routing rule that covers every monitor is not counted. Read the routing rules instead.
+	// A paused routing rule counts, and one that covers every monitor does not. Read the
+	// routing rules instead.
 	//
 	// Deprecated: the contract marks this field deprecated.
 	ChannelIDs []uint64 `json:"channelIds"`
@@ -2533,8 +2534,8 @@ type RetentionPolicy struct {
 
 // A project's filter over alerts, with the channels a matching alert's events are delivered
 // to. An alert matches when its monitor is in the routing rule's scope, it satisfies every
-// matcher, and the expression holds. Every routing rule that matches an alert delivers, so
-// routing rules have no order.
+// matcher, and the expression holds. Every active routing rule that matches an alert
+// delivers, so routing rules have no order. A paused one delivers nothing.
 type RoutingRule struct {
 	// The routing rule's ID.
 	ID uint64 `json:"id"`
@@ -2570,6 +2571,16 @@ type RoutingRule struct {
 	// no expression. An expression that cannot be evaluated holds.
 	Expression string `json:"expression"`
 
+	// Whether a routing rule takes part in delivery. active delivers to the channels of every
+	// alert it matches, and paused, which a person sets, delivers nothing while every other
+	// routing rule delivers as before. A channel that was told that an alert fires still gets
+	// its close.
+	Status RoutingRuleStatus `json:"status"`
+
+	// Unix timestamp (milliseconds) a timed pause resumes the routing rule at. Zero while it
+	// is active, and for a pause that lasts until somebody resumes it.
+	PausedUntil float64 `json:"pausedUntil"`
+
 	// When the routing rule was created, in epoch milliseconds.
 	CreatedAt float64 `json:"createdAt"`
 
@@ -2579,7 +2590,8 @@ type RoutingRule struct {
 
 // The body that creates a routing rule or rewrites one. A routing rule needs a scope and at
 // least one channel: with neither allMonitors nor a monitor it could never match, and with
-// no channel it would deliver nowhere.
+// no channel it would deliver nowhere. It states no status: a create stores an active
+// routing rule, and a rewrite keeps the status and the pause deadline the routing rule has.
 type RoutingRuleRequest struct {
 	// The routing rule's name. It must not be empty.
 	Name string `json:"name"`
@@ -2604,12 +2616,13 @@ type RoutingRuleRequest struct {
 	Expression *string `json:"expression,omitzero"`
 }
 
-// The answer a routing-rule read, create or update serves.
+// The answer a routing-rule read, create, update, pause or resume serves.
 type RoutingRuleResponse struct {
 	// A project's filter over alerts, with the channels a matching alert's events are
 	// delivered to. An alert matches when its monitor is in the routing rule's scope, it
-	// satisfies every matcher, and the expression holds. Every routing rule that matches an
-	// alert delivers, so routing rules have no order.
+	// satisfies every matcher, and the expression holds. Every active routing rule that
+	// matches an alert delivers, so routing rules have no order. A paused one delivers
+	// nothing.
 	RoutingRule RoutingRule `json:"routingRule"`
 }
 

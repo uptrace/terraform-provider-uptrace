@@ -1552,6 +1552,26 @@ func RepeatIntervalStrategyValues() []RepeatIntervalStrategy {
 	}
 }
 
+// Whether a routing rule takes part in delivery. active delivers to the channels of every
+// alert it matches, and paused, which a person sets, delivers nothing while every other
+// routing rule delivers as before. A channel that was told that an alert fires still gets
+// its close.
+type RoutingRuleStatus string
+
+const (
+	RoutingRuleStatusActive RoutingRuleStatus = "active"
+	RoutingRuleStatusPaused RoutingRuleStatus = "paused"
+)
+
+// RoutingRuleStatusValues returns every RoutingRuleStatus the contract states, in the order
+// it states them.
+func RoutingRuleStatusValues() []RoutingRuleStatus {
+	return []RoutingRuleStatus{
+		RoutingRuleStatusActive,
+		RoutingRuleStatusPaused,
+	}
+}
+
 // How an SLO's budget window is bounded. It does not affect rule evaluation, which is
 // always rolling by construction, because every rule states its own windows.
 type SLOBudgetWindowKind string

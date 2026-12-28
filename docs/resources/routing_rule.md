@@ -3,12 +3,12 @@
 page_title: "uptrace_routing_rule Resource - uptrace"
 subcategory: ""
 description: |-
-  Manages an Uptrace routing rule: a filter over the alerts of a project, and the notification channels the events of a matching alert are delivered to. An alert matches when its monitor is in the rule's scope, it satisfies every one of its matchers, and the expression holds. Every routing rule that matches an alert delivers, so routing rules have no order. Requires an app version that serves /internal/v1/projects/{project_id}/routing-rules.
+  Manages an Uptrace routing rule: a filter over the alerts of a project, and the notification channels the events of a matching alert are delivered to. An alert matches when its monitor is in the rule's scope, it satisfies every one of its matchers, and the expression holds. Every active routing rule that matches an alert delivers, so routing rules have no order. One paused in Uptrace delivers nothing until it resumes, and this resource does not show the pause. Requires an app version that serves /internal/v1/projects/{project_id}/routing-rules.
 ---
 
 # uptrace_routing_rule (Resource)
 
-Manages an Uptrace routing rule: a filter over the alerts of a project, and the notification channels the events of a matching alert are delivered to. An alert matches when its monitor is in the rule's scope, it satisfies every one of its matchers, and the expression holds. Every routing rule that matches an alert delivers, so routing rules have no order. Requires an app version that serves `/internal/v1/projects/{project_id}/routing-rules`.
+Manages an Uptrace routing rule: a filter over the alerts of a project, and the notification channels the events of a matching alert are delivered to. An alert matches when its monitor is in the rule's scope, it satisfies every one of its matchers, and the expression holds. Every active routing rule that matches an alert delivers, so routing rules have no order. One paused in Uptrace delivers nothing until it resumes, and this resource does not show the pause. Requires an app version that serves `/internal/v1/projects/{project_id}/routing-rules`.
 
 ## Example Usage
 

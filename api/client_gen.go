@@ -739,7 +739,8 @@ func (c *Client) UpdateProjectToken(ctx context.Context, req UpdateProjectTokenR
 
 // UpdateRoutingRule calls PUT /internal/v1/projects/{project_id}/routing-rules/{routing_rule_id}.
 //
-// Rewrite a routing rule. The whole routing rule is replaced by the body.
+// Rewrite a routing rule. The body replaces all of it but its status and its pause
+// deadline, which only a pause and a resume change.
 func (c *Client) UpdateRoutingRule(ctx context.Context, req UpdateRoutingRuleRequest, body UpdateRoutingRuleBody) (*UpdateRoutingRuleResponse, error) {
 	return do[UpdateRoutingRuleResponse](ctx, c.rt, call{
 		Method:      http.MethodPut,
@@ -1160,8 +1161,9 @@ func (c *Client) ValidateRoutingRuleCreate(ctx context.Context, req ValidateRout
 //
 // Answer what updating the routing rule with this body would store, or the 400 the update
 // would answer, and store nothing. It checks what the update checks, as the create's
-// validate does. The answer carries the routing rule's id, and its times are 0, since
-// nothing was saved. It takes the project read level.
+// validate does. The answer carries the routing rule's id, its status and its pause
+// deadline, which an update keeps. Its createdAt and updatedAt are 0, since nothing was
+// saved. It takes the project read level.
 func (c *Client) ValidateRoutingRuleUpdate(ctx context.Context, req ValidateRoutingRuleUpdateRequest, body ValidateRoutingRuleUpdateBody) (*ValidateRoutingRuleUpdateResponse, error) {
 	return do[ValidateRoutingRuleUpdateResponse](ctx, c.rt, call{
 		Method:      http.MethodPost,
