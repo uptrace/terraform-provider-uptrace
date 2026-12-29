@@ -548,14 +548,14 @@ type CheckAssertion struct {
 	// How an assertion compares the value it reads with the value it states.
 	Op CheckAssertionOp `json:"op"`
 
-	// The header name of a header assertion, or the JSON path of a json_path assertion. Empty
-	// for the other kinds.
+	// The header name of a header assertion, or the JSON path of a json_path assertion, at
+	// most 1000 characters. Empty for the other kinds.
 	Target string `json:"target,omitzero"`
 
-	// The value the op compares with, such as 200-299 for in_range or 500 for less_than. Empty
-	// for exists. For status_code and response_time, equals and less_than take a number,
-	// in_range a min-max range and one_of numbers separated by commas; a status code is a
-	// whole number.
+	// The value the op compares with, such as 200-299 for in_range or 500 for less_than, at
+	// most 1000 characters. Empty for exists. For status_code and response_time, equals and
+	// less_than take a number, in_range a min-max range and one_of numbers separated by
+	// commas; a status code is a whole number.
 	Value string `json:"value,omitzero"`
 }
 
@@ -580,7 +580,7 @@ type CheckDNSParams struct {
 	// The resolver to ask, as host or host:port. Omitted, the system resolver answers.
 	Resolver string `json:"resolver,omitzero"`
 
-	// A value the answer must hold. Omitted, any answer passes.
+	// A value the answer must hold, at most 1000 characters. Omitted, any answer passes.
 	Contains string `json:"contains,omitzero"`
 }
 
@@ -686,6 +686,10 @@ type CheckMonitorParams struct {
 	// Whether an http check sends a traceparent header, so the run's trace joins the target's
 	// own.
 	SendTraceparent bool `json:"sendTraceparent"`
+
+	// The location of the project whose probe agent runs the check, by its name. Empty when
+	// the workers of the server run it.
+	Location string `json:"location"`
 
 	// What an http check sends and what its response must meet.
 	HTTP *CheckHTTPParams `json:"http,omitzero"`
