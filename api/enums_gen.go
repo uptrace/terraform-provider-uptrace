@@ -1036,15 +1036,24 @@ func HTTPAuthMethodValues() []HTTPAuthMethod {
 	}
 }
 
-// The kind of telemetry that one ingestion pipeline carries. project_metrics is the usage
-// data that the billing metrics read.
+// A pipeline that stores one kind of telemetry. Where the deployment ingests through Kafka,
+// the records of each pipeline wait in queues of their own.
 type IngestSignal string
 
 const (
-	IngestSignalSpans          IngestSignal = "spans"
-	IngestSignalLogs           IngestSignal = "logs"
-	IngestSignalEvents         IngestSignal = "events"
-	IngestSignalMetrics        IngestSignal = "metrics"
+	// The spans.
+	IngestSignalSpans IngestSignal = "spans"
+
+	// The logs.
+	IngestSignalLogs IngestSignal = "logs"
+
+	// The span events.
+	IngestSignalEvents IngestSignal = "events"
+
+	// The datapoints of every metric that no other pipeline produces.
+	IngestSignalMetrics IngestSignal = "metrics"
+
+	// The usage counts that the billing metrics read.
 	IngestSignalProjectMetrics IngestSignal = "project_metrics"
 )
 

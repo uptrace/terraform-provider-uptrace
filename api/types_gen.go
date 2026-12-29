@@ -757,8 +757,8 @@ type CheckWait struct {
 	// When the checks started to wait, in epoch milliseconds.
 	Since float64 `json:"since"`
 
-	// The kind of telemetry that one ingestion pipeline carries. project_metrics is the usage
-	// data that the billing metrics read.
+	// A pipeline that stores one kind of telemetry. Where the deployment ingests through
+	// Kafka, the records of each pipeline wait in queues of their own.
 	Signal IngestSignal `json:"signal"`
 
 	// How far behind ingestion was at the last check, in milliseconds. Null when Uptrace could
