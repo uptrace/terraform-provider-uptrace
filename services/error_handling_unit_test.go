@@ -9,7 +9,7 @@ import (
 func TestServiceAPIErrorHandlingUsesTFUtilHelpers(t *testing.T) {
 	files := []string{
 		"monitor/resource.go",
-		"notifchan/crud.go",
+		"notifchan/resource.go",
 		"org/org_member_resource.go",
 		"org/org_resource.go",
 		"project/project_resource.go",

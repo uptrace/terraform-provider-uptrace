@@ -41,6 +41,24 @@ var rateLimitAttrTypes = map[string]attr.Type{
 	"burst":    types.Int64Type,
 }
 
+// channelModel holds the attributes common to every channel resource
+// (sharedAttributes). Each model embeds it, by value: the framework refuses an
+// embedded pointer.
+type channelModel struct {
+	ID        types.String `tfsdk:"id"`
+	ProjectID types.String `tfsdk:"project_id"`
+	Name      types.String `tfsdk:"name"`
+	Status    types.String `tfsdk:"status"`
+	RateLimit types.Object `tfsdk:"rate_limit"`
+}
+
+// channel returns the shared attributes of the model that embeds m.
+func (m *channelModel) channel() *channelModel { return m }
+
+// imported reports whether m is the state of an import, which knows the IDs
+// alone, before a read fills it.
+func (m *channelModel) imported() bool { return m.Name.IsNull() }
+
 // sharedAttributes returns the schema attributes common to every typed
 // notification-channel resource. Each concrete resource appends its own
 // type-specific params attributes.
@@ -97,30 +115,12 @@ func sharedAttributes() map[string]schema.Attribute {
 	}
 }
 
-// sharedFields is a pointer bundle each concrete-resource apply uses to write
-// shared fields from the API response into its flat model.
-type sharedFields struct {
-	ID        *types.String
-	Name      *types.String
-	Status    *types.String
-	RateLimit *types.Object
-}
-
-// applyShared writes channel fields common to every type from ch into f.
-func applyShared(ctx context.Context, ch *channelResponse, f sharedFields) diag.Diagnostics {
-	*f.ID = types.StringValue(strconv.FormatUint(ch.ID, 10))
-	*f.Name = types.StringValue(ch.Name)
-	*f.Status = types.StringValue(string(ch.Status))
-	return applyRateLimit(ctx, ch.RateLimit, f.RateLimit)
-}
-
-// buildSharedRequest populates the non-params fields of a channel request
-// from the shared pointer bundle. Callers set Type and Params themselves.
-func buildSharedRequest(ctx context.Context, f sharedFields, body *channelRequest) diag.Diagnostics {
-	body.Name = f.Name.ValueString()
-	rateLimit, diags := buildRateLimit(ctx, *f.RateLimit)
-	body.RateLimit = rateLimit
-	return diags
+// applyShared writes the channel fields common to every type from ch into m.
+func applyShared(ctx context.Context, ch *channelResponse, m *channelModel) diag.Diagnostics {
+	m.ID = types.StringValue(strconv.FormatUint(ch.ID, 10))
+	m.Name = types.StringValue(ch.Name)
+	m.Status = types.StringValue(string(ch.Status))
+	return applyRateLimit(ctx, ch.RateLimit, &m.RateLimit)
 }
 
 // buildRateLimit converts rate_limit. It is always sent: a null rate_limit is

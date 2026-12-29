@@ -7,6 +7,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/stretchr/testify/require"
 
+	"github.com/uptrace/terraform/api"
+	"github.com/uptrace/terraform/client"
 	"github.com/uptrace/terraform/testutil/plancheck"
 )
 
@@ -17,13 +19,15 @@ const webhookAnswer = `{"channel": {"id": 0, "projectId": 21, "name": "hook", "s
 
 func webhookPlan(name string) *webhookChannelModel {
 	return &webhookChannelModel{
-		ID:        types.StringNull(),
-		ProjectID: types.StringValue("21"),
-		Name:      types.StringValue(name),
-		Status:    types.StringNull(),
-		RateLimit: types.ObjectNull(rateLimitAttrTypes),
-		URL:       types.StringValue("https://hook.test"),
-		Payload:   types.StringNull(),
+		channelModel: channelModel{
+			ID:        types.StringNull(),
+			ProjectID: types.StringValue("21"),
+			Name:      types.StringValue(name),
+			Status:    types.StringNull(),
+			RateLimit: types.ObjectNull(rateLimitAttrTypes),
+		},
+		URL:     types.StringValue("https://hook.test"),
+		Payload: types.StringNull(),
 	}
 }
 
@@ -34,8 +38,12 @@ func storedWebhook() *webhookChannelModel {
 	return m
 }
 
+func webhookResource(c *client.Client) *channelResource[webhookChannelModel, api.WebhookParams, *webhookChannelModel] {
+	return &channelResource[webhookChannelModel, api.WebhookParams, *webhookChannelModel]{kind: &webhookKind, client: c}
+}
+
 // TestModifyPlan_validatesOnTheServer pins how a plan asks the server about a
-// channel it creates or changes (channelModifyPlan).
+// channel it creates or changes (channelResource.ModifyPlan).
 func TestModifyPlan_validatesOnTheServer(t *testing.T) {
 	const (
 		readPath   = "GET /internal/v1/projects/21/notification-channels/7"
@@ -43,7 +51,7 @@ func TestModifyPlan_validatesOnTheServer(t *testing.T) {
 		updatePath = "POST /internal/v1/projects/21/notification-channels/7/validate"
 	)
 	plan := func(t *testing.T, srv *plancheck.Server, state, planned *webhookChannelModel) []string {
-		r := &WebhookChannelResource{client: plancheck.Client(t, srv, true)}
+		r := webhookResource(plancheck.Client(t, srv, true))
 		diags := plancheck.ModifyPlan(t, r, state, planned)
 		require.Empty(t, diags, "%v", diags)
 		return srv.Paths()
@@ -54,7 +62,7 @@ func TestModifyPlan_validatesOnTheServer(t *testing.T) {
 		require.Equal(t, []string{createPath}, plan(t, srv, nil, webhookPlan("hook")))
 	})
 
-	// The read is for the settings the plan leaves to the server (updateAPI).
+	// The read is for the settings the plan leaves to the server (updateRequest).
 	t.Run("a change asks the update's route", func(t *testing.T) {
 		srv := &plancheck.Server{Answers: []int{http.StatusOK}, OK: webhookAnswer}
 		renamed := storedWebhook()
@@ -80,7 +88,7 @@ func TestModifyPlan_validatesOnTheServer(t *testing.T) {
 
 	t.Run("a refusal fails the plan with the server's message", func(t *testing.T) {
 		srv := &plancheck.Server{Answers: []int{http.StatusBadRequest}}
-		r := &WebhookChannelResource{client: plancheck.Client(t, srv, true)}
+		r := webhookResource(plancheck.Client(t, srv, true))
 		diags := plancheck.ModifyPlan(t, r, nil, webhookPlan("hook"))
 		require.True(t, diags.HasError())
 		require.Contains(t, diags.Errors()[0].Summary(), "refuses this webhook channel")

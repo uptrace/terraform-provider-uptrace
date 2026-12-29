@@ -148,7 +148,7 @@ func (r *ProjectResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 			"ha_replica_labels":            haReplicaLabelsAttr,
 			"skip_monitor_status_emails":   optionalComputedBool("Send no email when a monitor of the project changes status."),
 			"skip_monitor_disabled_emails": optionalComputedBool("Send no email when the server disables a monitor of the project."),
-			"skip_monitor_failing_emails":  optionalComputedBool("Send no email when the checks of the project's monitors keep failing, and none when they work again. Requires an app version v2.3.0 or later: an older server refuses the key."),
+			"skip_monitor_failing_emails":  optionalComputedBool("Send no email when the checks of the project's monitors keep failing, and none when they work again. Omit it to keep the setting that the project has. Requires an app version v2.3.0 or later: an older server refuses the key."),
 
 			"span_time_range":  optionalDuration("Default span query time range. Omit to use the server default."),
 			"log_time_range":   optionalDuration("Default log query time range. Omit to use the server default."),
@@ -176,7 +176,7 @@ func (r *ProjectResource) ModifyPlan(ctx context.Context, req resource.ModifyPla
 	tfutil.CheckPlanOnServer(ctx, r.client, req, resp, tfutil.ServerCheck[projectModel]{
 		ForcesNew: []path.Path{path.Root("org_id")},
 		Create: func(_ context.Context, plan *projectModel) ([]tfutil.ServerCall, diag.Diagnostics) {
-			fields, patch, diags := projectRequests(plan)
+			fields, patch, diags := projectRequests(plan, nil)
 			if diags.HasError() {
 				return nil, diags
 			}
@@ -198,7 +198,7 @@ func (r *ProjectResource) ModifyPlan(ctx context.Context, req resource.ModifyPla
 			return calls, diags
 		},
 		Update: func(_ context.Context, plan, state *projectModel) ([]tfutil.ServerCall, diag.Diagnostics) {
-			fields, patch, diags := projectRequests(plan)
+			fields, patch, diags := projectRequests(plan, state)
 			if diags.HasError() {
 				return nil, diags
 			}
@@ -225,13 +225,13 @@ func (r *ProjectResource) ModifyPlan(ctx context.Context, req resource.ModifyPla
 	})
 }
 
-// projectRequests are the bodies the apply sends for plan: the create's or the
-// update's fields, and the time ranges it patches after them, nil when the
-// configuration sets none. A configuration the provider cannot send fails the
-// plan, as it would fail the apply (Create, patchViewSettings).
-func projectRequests(plan *projectModel) (api.ProjectCreateRequest, *api.ProjectViewSettingsRequest, diag.Diagnostics) {
+// projectRequests are the bodies the apply sends for plan: the fields of the
+// create, or of the update of prior, and the time ranges it patches after them,
+// nil when the configuration sets none. A configuration the provider cannot send
+// fails the plan, as it would fail the apply (Create, patchViewSettings).
+func projectRequests(plan, prior *projectModel) (api.ProjectCreateRequest, *api.ProjectViewSettingsRequest, diag.Diagnostics) {
 	var diags diag.Diagnostics
-	fields, err := projectRequestFields(plan)
+	fields, err := projectRequestFields(plan, prior)
 	if err != nil {
 		diags.AddError("invalid project configuration", err.Error())
 		return fields, nil, diags
@@ -262,7 +262,7 @@ func (r *ProjectResource) Create(ctx context.Context, req resource.CreateRequest
 		"name":   plan.Name.ValueString(),
 	})
 
-	fields, err := projectRequestFields(&plan)
+	fields, err := projectRequestFields(&plan, nil)
 	if err != nil {
 		resp.Diagnostics.AddError("invalid project configuration", err.Error())
 		return
@@ -336,7 +336,34 @@ func (r *ProjectResource) Update(ctx context.Context, req resource.UpdateRequest
 
 	tflog.Info(ctx, "updating project", map[string]any{"id": plan.ID.ValueString()})
 
-	fields, err := projectRequestFields(&plan)
+	var state projectModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	var configuredFailingEmails types.Bool
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx,
+		path.Root("skip_monitor_failing_emails"), &configuredFailingEmails)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	plannedFailingEmails := plan.SkipMonitorFailingEmails
+
+	// A person can turn this setting on after Terraform read the state. A
+	// configured false must then reach the server, and the state cannot tell
+	// (projectRequestFields), so the server is asked. The answer of a server that
+	// does not know the key holds no true, so it is not sent the key.
+	statesOff := !configuredFailingEmails.IsNull() && !configuredFailingEmails.ValueBool()
+	if statesOff && !state.SkipMonitorFailingEmails.ValueBool() {
+		stored, err := r.client.API.GetProject(ctx, api.GetProjectRequest{ProjectID: projectID})
+		if err != nil {
+			tfutil.AddAPIError(&resp.Diagnostics, "read project before update failed", err)
+			return
+		}
+		state.SkipMonitorFailingEmails = types.BoolValue(stored.Project.SkipMonitorFailingEmails)
+	}
+
+	fields, err := projectRequestFields(&plan, &state)
 	if err != nil {
 		resp.Diagnostics.AddError("invalid project configuration", err.Error())
 		return
@@ -358,6 +385,12 @@ func (r *ProjectResource) Update(ctx context.Context, req resource.UpdateRequest
 	projectToModel(&project, &plan)
 	if plan.OrgID.IsNull() {
 		plan.OrgID = prevOrgID
+	}
+	// The request leaves out a planned false that the configuration does not
+	// state, so the server can answer true. Terraform fails an apply that ends
+	// with another value than the plan, so the next refresh takes that true.
+	if configuredFailingEmails.IsNull() && !plannedFailingEmails.IsUnknown() {
+		plan.SkipMonitorFailingEmails = plannedFailingEmails
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
@@ -395,22 +428,24 @@ func (r *ProjectResource) ImportState(ctx context.Context, req resource.ImportSt
 
 // projectRequestFields builds the fields a project create and a project update
 // share. The server refuses a key its request does not list, so every field
-// here exists in both.
+// here exists in both. prior is what the update changes, and nil for a create.
 //
 // The server writes the zero value for most keys that an update omits, so a
 // field this function forgot would clear a setting made in the UI. The mark on
 // the literal fails the lint when the contract gains a field.
-func projectRequestFields(m *projectModel) (api.ProjectCreateRequest, error) {
+func projectRequestFields(m, prior *projectModel) (api.ProjectCreateRequest, error) {
 	labels, err := stringsPtrIfSet(m.HAReplicaLabels)
 	if err != nil {
 		return api.ProjectCreateRequest{}, fmt.Errorf("ha_replica_labels: %w", err)
 	}
 
 	// A server before v2.3.0 refuses this key, and its answer leaves the attribute
-	// false in the state. Both requests write the whole project, so a server that
-	// knows the key reads an omitted one as false.
+	// false in the state. A server that knows the key keeps its setting when the
+	// key is absent. So the key is sent to turn the setting on or to keep it on,
+	// and a false only to turn off what prior holds as on.
 	var skipFailingEmails *bool
-	if m.SkipMonitorFailingEmails.ValueBool() {
+	wasOn := prior != nil && prior.SkipMonitorFailingEmails.ValueBool()
+	if m.SkipMonitorFailingEmails.ValueBool() || wasOn {
 		skipFailingEmails = boolPtrIfSet(m.SkipMonitorFailingEmails)
 	}
 

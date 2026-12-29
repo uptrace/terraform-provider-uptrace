@@ -3,6 +3,8 @@ package project
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -13,6 +15,7 @@ import (
 	str2duration "github.com/xhit/go-str2duration/v2"
 
 	"github.com/uptrace/terraform/api"
+	"github.com/uptrace/terraform/client"
 )
 
 // durationMs parses a duration string with the same library the resource
@@ -133,7 +136,7 @@ func TestProjectRequestFields_sendsTheOffValueOfAKeptSetting(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			body, err := projectRequestFields(&projectModel{
 				Name: types.StringValue("api"), SkipMessageAttrs: tc.skip, HAReplicaLabels: tc.list,
-			})
+			}, nil)
 			require.NoError(t, err)
 			raw, err := json.Marshal(body)
 			require.NoError(t, err)
@@ -146,7 +149,7 @@ func TestProjectRequestFields_refusesANullReplicaLabel(t *testing.T) {
 	_, err := projectRequestFields(&projectModel{
 		Name:            types.StringValue("api"),
 		HAReplicaLabels: types.ListValueMust(types.StringType, []attr.Value{types.StringNull()}),
-	})
+	}, nil)
 	require.ErrorContains(t, err, "ha_replica_labels")
 }
 
@@ -179,7 +182,7 @@ func TestProjectRequestFields_retentionConvertedToMillis(t *testing.T) {
 		EventRetention: types.StringValue("0s"),
 	}
 
-	body, err := projectRequestFields(m)
+	body, err := projectRequestFields(m, nil)
 	require.NoError(t, err)
 
 	require.NotNil(t, body.SpanRetention)
@@ -212,7 +215,7 @@ func TestProjectRequestFields_unsetFieldsAreOmitted(t *testing.T) {
 		GroupByEnv: types.BoolValue(true),
 	}
 
-	body, err := projectRequestFields(m)
+	body, err := projectRequestFields(m, nil)
 	require.NoError(t, err)
 
 	require.Equal(t, "api", body.Name)
@@ -225,27 +228,37 @@ func TestProjectRequestFields_unsetFieldsAreOmitted(t *testing.T) {
 }
 
 // A server before the key refuses it, and answers a project without it, which the state then holds
-// as false. A server that knows the key reads an omitted one as false. It verifies terraform:QS-2.
-func TestProjectRequestFields_sendsTheFailingSwitchOnlyWhenOn(t *testing.T) {
+// as false. A server that knows the key keeps its setting for an absent one, so false must reach it
+// when the setting was on. It verifies terraform:QS-2.
+func TestProjectRequestFields_sendsTheFailingSwitchOnlyWhenOnOrTurnedOff(t *testing.T) {
 	var fromOlderServer projectModel
 	projectToModel(&api.Project{}, &fromOlderServer)
 
+	on, off := types.BoolValue(true), types.BoolValue(false)
 	for _, tc := range []struct {
 		name    string
+		prior   *projectModel
 		planned types.Bool
-		sent    bool
+		want    any // nil: the request has no such key
 	}{
-		{"on", types.BoolValue(true), true},
-		{"off", types.BoolValue(false), false},
-		{"kept from the answer of an older server", fromOlderServer.SkipMonitorFailingEmails, false},
-		{"null", types.BoolNull(), false},
-		{"unknown", types.BoolUnknown(), false},
+		{"on in a create", nil, on, true},
+		{"off in a create", nil, off, nil},
+		{"null in a create", nil, types.BoolNull(), nil},
+		{"unknown in a create", nil, types.BoolUnknown(), nil},
+		{"turned on", &projectModel{SkipMonitorFailingEmails: off}, on, true},
+		{"kept on", &projectModel{SkipMonitorFailingEmails: on}, on, true},
+		{"turned off", &projectModel{SkipMonitorFailingEmails: on}, off, false},
+		{"kept off", &projectModel{SkipMonitorFailingEmails: off}, off, nil},
+		{
+			"kept from the answer of an older server",
+			&fromOlderServer, fromOlderServer.SkipMonitorFailingEmails, nil,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			body, err := projectRequestFields(&projectModel{
 				Name:                     types.StringValue("api"),
 				SkipMonitorFailingEmails: tc.planned,
-			})
+			}, tc.prior)
 			require.NoError(t, err)
 
 			raw, err := json.Marshal(body)
@@ -253,10 +266,86 @@ func TestProjectRequestFields_sendsTheFailingSwitchOnlyWhenOn(t *testing.T) {
 			var keys map[string]any
 			require.NoError(t, json.Unmarshal(raw, &keys))
 			sent, ok := keys["skipMonitorFailingEmails"]
-			require.Equal(t, tc.sent, ok, "request: %s", raw)
-			if tc.sent {
-				require.Equal(t, true, sent)
+			require.Equal(t, tc.want != nil, ok, "request: %s", raw)
+			require.Equal(t, tc.want, sent)
+		})
+	}
+}
+
+// A person can turn the switch on after Terraform read the state, so the plan and the prior state
+// both hold false. The apply must end with the planned value: a false that the configuration states
+// turns the switch off, and one that it does not state leaves the switch on. A server before the key
+// never receives it. It verifies terraform:QS-1 and terraform:QS-2.
+func TestProjectUpdate_failingSwitchTurnedOnAfterTheRead(t *testing.T) {
+	const key = "skipMonitorFailingEmails"
+	unset, off := types.BoolNull(), types.BoolValue(false)
+	for _, tc := range []struct {
+		name       string
+		configured types.Bool
+		stored     any // nil: a server before the key
+		wantSent   any // nil: the request has no such key
+		wantStored any
+	}{
+		{"unset keeps it on", unset, true, nil, true},
+		{"an explicit false turns it off", off, true, false, false},
+		{"an explicit false that the server holds", off, false, nil, false},
+		{"an explicit false on an older server", off, nil, nil, nil},
+		{"unset on an older server", unset, nil, nil, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			project := map[string]any{"id": 21, "orgId": 3, "name": "project"}
+			if tc.stored != nil {
+				project[key] = tc.stored
 			}
+			var sent map[string]any
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodPut {
+					if err := json.NewDecoder(r.Body).Decode(&sent); err != nil {
+						http.Error(w, err.Error(), http.StatusBadRequest)
+						return
+					}
+					project["name"] = sent["name"]
+					// An absent key keeps the stored setting.
+					if v, ok := sent[key]; ok {
+						project[key] = v
+					}
+				}
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(map[string]any{"project": project})
+			}))
+			t.Cleanup(srv.Close)
+			c, err := client.New(srv.URL, "token", "test")
+			require.NoError(t, err)
+
+			prior := projectModel{
+				ID: types.StringValue("21"), OrgID: types.StringValue("3"),
+				Name: types.StringValue("project"), SkipMonitorFailingEmails: off,
+			}
+			planned := prior
+			planned.Name = types.StringValue("renamed")
+			configured := planned
+			configured.SkipMonitorFailingEmails = tc.configured
+			config := projectResourceTestPlan(t, configured)
+
+			state := projectResourceTestState(t, prior)
+			resp := resource.UpdateResponse{State: state}
+			(&ProjectResource{client: c}).Update(ctx, resource.UpdateRequest{
+				Config: tfsdk.Config(config),
+				Plan:   projectResourceTestPlan(t, planned),
+				State:  state,
+			}, &resp)
+			require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
+
+			require.Equal(t, "renamed", sent["name"])
+			gotSent, ok := sent[key]
+			require.Equal(t, tc.wantSent != nil, ok, "request: %v", sent)
+			require.Equal(t, tc.wantSent, gotSent)
+			require.Equal(t, tc.wantStored, project[key])
+
+			var got projectModel
+			require.False(t, resp.State.Get(ctx, &got).HasError())
+			require.Equal(t, off, got.SkipMonitorFailingEmails, "the state differs from the plan")
 		})
 	}
 }
@@ -267,7 +356,7 @@ func TestProjectRequestFields_semconvEnumIsPassedThrough(t *testing.T) {
 		SemconvVersion: types.StringValue("v1.25.0"),
 	}
 
-	body, err := projectRequestFields(m)
+	body, err := projectRequestFields(m, nil)
 	require.NoError(t, err)
 
 	require.NotNil(t, body.SemconvVersion)

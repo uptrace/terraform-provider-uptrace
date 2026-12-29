@@ -2,11 +2,9 @@ package notifchan
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
-	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/stretchr/testify/require"
 
@@ -15,20 +13,16 @@ import (
 
 // --- builder ---
 
-func TestBuildSlackRequest_webhookAuth(t *testing.T) {
+func TestSlackToAPI_webhookAuth(t *testing.T) {
 	m := &slackChannelModel{
-		Name:       types.StringValue("acc"),
-		AuthMethod: types.StringValue("webhook"),
-		WebhookURL: types.StringValue("https://hooks.slack.com/X"),
-		Token:      types.StringNull(),
-		Channel:    types.StringNull(),
+		channelModel: channelModel{Name: types.StringValue("acc")},
+		AuthMethod:   types.StringValue("webhook"),
+		WebhookURL:   types.StringValue("https://hooks.slack.com/X"),
+		Token:        types.StringNull(),
+		Channel:      types.StringNull(),
 	}
-	body, diags := buildSlackRequest(context.Background(), m)
+	p, diags := slackToAPI(context.Background(), m)
 	require.False(t, diags.HasError(), "unexpected errors: %v", diags)
-	require.Equal(t, "slack", body.Type)
-
-	p, ok := body.Params.(api.SlackParams)
-	require.True(t, ok)
 	require.Equal(t, api.SlackAuthMethod("webhook"), p.AuthMethod)
 	require.Equal(t, "https://hooks.slack.com/X", p.WebhookURL)
 	// The server requires every key: the unused ones go as empty strings.
@@ -36,19 +30,16 @@ func TestBuildSlackRequest_webhookAuth(t *testing.T) {
 	require.Empty(t, p.Channel)
 }
 
-func TestBuildSlackRequest_tokenAuth(t *testing.T) {
+func TestSlackToAPI_tokenAuth(t *testing.T) {
 	m := &slackChannelModel{
-		Name:       types.StringValue("acc"),
-		AuthMethod: types.StringValue("token"),
-		WebhookURL: types.StringNull(),
-		Token:      types.StringValue("xoxb-t"),
-		Channel:    types.StringValue("#alerts"),
+		channelModel: channelModel{Name: types.StringValue("acc")},
+		AuthMethod:   types.StringValue("token"),
+		WebhookURL:   types.StringNull(),
+		Token:        types.StringValue("xoxb-t"),
+		Channel:      types.StringValue("#alerts"),
 	}
-	body, diags := buildSlackRequest(context.Background(), m)
+	p, diags := slackToAPI(context.Background(), m)
 	require.False(t, diags.HasError())
-
-	p, ok := body.Params.(api.SlackParams)
-	require.True(t, ok)
 	require.Empty(t, p.WebhookURL, "webhook_url goes empty for token auth")
 	require.Equal(t, "xoxb-t", p.Token)
 	require.Equal(t, "#alerts", p.Channel)
@@ -57,24 +48,16 @@ func TestBuildSlackRequest_tokenAuth(t *testing.T) {
 // --- apply ---
 
 // Slack's auth_method is echoed by the API; webhook_url/token/channel are
-// Sensitive and the backend may return them empty. applySlackToModel must
+// Sensitive and the backend may return them empty. slackFromAPI must
 // preserve the prior state value in that case so the user's input doesn't
 // disappear from state on refresh.
-func TestApplySlackToModel_preservesRedactedSensitiveValues(t *testing.T) {
-	raw, _ := json.Marshal(api.SlackParams{
-		AuthMethod: api.SlackAuthMethodToken,
-		// WebhookURL/Token/Channel are all redacted as empty strings.
-	})
-	ch := &channelResponse{
-		BaseNotificationChannel: api.BaseNotificationChannel{ID: 7, Name: "c", Status: api.NotificationChannelStatusDelivering},
-		Type:                    "slack",
-		Params:                  raw,
-	}
+func TestSlackFromAPI_preservesRedactedSensitiveValues(t *testing.T) {
 	dst := &slackChannelModel{
 		Token:   types.StringValue("xoxb-prior"),
 		Channel: types.StringValue("#prior"),
 	}
-	diags := applySlackToModel(context.Background(), ch, dst)
+	// WebhookURL, Token and Channel are redacted as empty strings.
+	diags := applyServed(t, &slackKind, api.SlackParams{AuthMethod: api.SlackAuthMethodToken}, dst)
 	require.False(t, diags.HasError(), "unexpected errors: %v", diags)
 	require.Equal(t, "token", dst.AuthMethod.ValueString())
 	require.Equal(t, "xoxb-prior", dst.Token.ValueString(), "redacted token must fall back to prior")
@@ -83,7 +66,7 @@ func TestApplySlackToModel_preservesRedactedSensitiveValues(t *testing.T) {
 
 // --- ValidateConfig (conditional auth_method) ---
 
-func TestRunSlackAuthValidators_webhookAuth(t *testing.T) {
+func TestSlackKind_validate_webhookAuth(t *testing.T) {
 	tests := []struct {
 		name  string
 		model slackChannelModel
@@ -118,13 +101,13 @@ func TestRunSlackAuthValidators_webhookAuth(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			var diags diag.Diagnostics
-			runSlackAuthValidators(tc.model, &diags)
+			slackKind.validate(&tc.model, &diags)
 			require.Equal(t, !tc.ok, diags.HasError())
 		})
 	}
 }
 
-func TestRunSlackAuthValidators_tokenAuth(t *testing.T) {
+func TestSlackKind_validate_tokenAuth(t *testing.T) {
 	tests := []struct {
 		name  string
 		model slackChannelModel
@@ -162,28 +145,8 @@ func TestRunSlackAuthValidators_tokenAuth(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			var diags diag.Diagnostics
-			runSlackAuthValidators(tc.model, &diags)
+			slackKind.validate(&tc.model, &diags)
 			require.Equal(t, !tc.ok, diags.HasError())
 		})
-	}
-}
-
-// runSlackAuthValidators mirrors the conditional auth-method block inside
-// SlackChannelResource.ValidateConfig. Extracted here only for unit testing;
-// the resource ValidateConfig still inlines the same branches because the
-// method has to read the plan through req.Config.
-func runSlackAuthValidators(cfg slackChannelModel, diags *diag.Diagnostics) {
-	if cfg.AuthMethod.IsUnknown() || cfg.AuthMethod.IsNull() {
-		return
-	}
-	switch cfg.AuthMethod.ValueString() {
-	case "webhook":
-		requireField(cfg.WebhookURL, path.Root("webhook_url"), `auth_method is "webhook"`, diags)
-		forbidField(cfg.Token, path.Root("token"), `auth_method is "webhook"`, diags)
-		forbidField(cfg.Channel, path.Root("channel"), `auth_method is "webhook"`, diags)
-	case "token":
-		requireField(cfg.Token, path.Root("token"), `auth_method is "token"`, diags)
-		requireField(cfg.Channel, path.Root("channel"), `auth_method is "token"`, diags)
-		forbidField(cfg.WebhookURL, path.Root("webhook_url"), `auth_method is "token"`, diags)
 	}
 }

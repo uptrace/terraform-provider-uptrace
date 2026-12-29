@@ -2156,7 +2156,8 @@ type ProjectCreateRequest struct {
 	SkipMonitorDisabledEmails *bool `json:"skipMonitorDisabledEmails,omitzero"`
 
 	// When true, the project sends no email when the checks of its monitors keep failing, and
-	// none when they work again. False by default.
+	// none when they work again. False by default. On an update, absent keeps the current
+	// setting, and false turns it off.
 	SkipMonitorFailingEmails *bool `json:"skipMonitorFailingEmails,omitzero"`
 
 	// OpenTelemetry semantic-convention version a project normalizes incoming attributes to.

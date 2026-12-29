@@ -23,49 +23,39 @@ func idSet(ids ...string) types.Set {
 
 func emailModel(everyone bool, teamIDs, userIDs types.Set) *emailChannelModel {
 	return &emailChannelModel{
-		Name:     types.StringValue("acc"),
-		Everyone: types.BoolValue(everyone),
-		TeamIDs:  teamIDs,
-		UserIDs:  userIDs,
+		channelModel: channelModel{Name: types.StringValue("acc")},
+		Everyone:     types.BoolValue(everyone),
+		TeamIDs:      teamIDs,
+		UserIDs:      userIDs,
 	}
 }
 
-func TestBuildEmailRequest_everyoneSendsEmptyLists(t *testing.T) {
-	body, diags := buildEmailRequest(context.Background(), emailModel(true, idSet(), idSet()))
+func TestEmailToAPI_everyoneSendsEmptyLists(t *testing.T) {
+	p, diags := emailToAPI(context.Background(), emailModel(true, idSet(), idSet()))
 	require.False(t, diags.HasError(), "unexpected errors: %v", diags)
-	require.Equal(t, "email", body.Type)
 
 	// The spec requires both lists: they must go as [], not null.
-	b, err := json.Marshal(body.Params)
+	b, err := json.Marshal(p)
 	require.NoError(t, err)
 	require.JSONEq(t, `{"everyone": true, "teamIds": [], "userIds": []}`, string(b))
 }
 
-func TestBuildEmailRequest_lists(t *testing.T) {
-	body, diags := buildEmailRequest(context.Background(), emailModel(false, idSet("7"), idSet("3", "5")))
+func TestEmailToAPI_lists(t *testing.T) {
+	p, diags := emailToAPI(context.Background(), emailModel(false, idSet("7"), idSet("3", "5")))
 	require.False(t, diags.HasError(), "unexpected errors: %v", diags)
-
-	p, ok := body.Params.(api.EmailParams)
-	require.True(t, ok)
 	require.False(t, p.Everyone)
 	require.Equal(t, []uint64{7}, p.TeamIDs)
 	require.ElementsMatch(t, []uint64{3, 5}, p.UserIDs)
 }
 
-func TestBuildEmailRequest_rejectsNonNumericID(t *testing.T) {
-	_, diags := buildEmailRequest(context.Background(), emailModel(false, idSet("x"), idSet()))
+func TestEmailToAPI_rejectsNonNumericID(t *testing.T) {
+	_, diags := emailToAPI(context.Background(), emailModel(false, idSet("x"), idSet()))
 	require.True(t, diags.HasError())
 }
 
-func TestApplyEmailToModel_roundTripsAudience(t *testing.T) {
-	raw, _ := json.Marshal(api.EmailParams{TeamIDs: []uint64{7}, UserIDs: []uint64{}})
-	ch := &channelResponse{
-		BaseNotificationChannel: api.BaseNotificationChannel{ID: 9, Name: "c", Status: api.NotificationChannelStatusDelivering},
-		Type:                    "email",
-		Params:                  raw,
-	}
+func TestEmailFromAPI_roundTripsAudience(t *testing.T) {
 	dst := emailModel(true, types.SetNull(types.StringType), types.SetNull(types.StringType))
-	diags := applyEmailToModel(context.Background(), ch, dst)
+	diags := applyServed(t, &emailKind, api.EmailParams{TeamIDs: []uint64{7}, UserIDs: []uint64{}}, dst)
 	require.False(t, diags.HasError(), "unexpected errors: %v", diags)
 
 	require.False(t, dst.Everyone.ValueBool())
@@ -74,9 +64,11 @@ func TestApplyEmailToModel_roundTripsAudience(t *testing.T) {
 	require.True(t, dst.UserIDs.Equal(idSet()))
 }
 
-func TestApplyEmailToModel_rejectsOtherType(t *testing.T) {
-	ch := &channelResponse{Type: "telegram", Params: json.RawMessage(`{"chatId": 1}`)}
-	diags := applyEmailToModel(context.Background(), ch, emailModel(true, idSet(), idSet()))
+func TestEmailFromAPI_rejectsOtherType(t *testing.T) {
+	var ch api.NotificationChannel
+	require.NoError(t, json.Unmarshal([]byte(`{"type": "telegram", "params": {"chatId": 1}}`), &ch))
+	r := &channelResource[emailChannelModel, api.EmailParams, *emailChannelModel]{kind: &emailKind}
+	diags := r.apply(context.Background(), &ch, emailModel(true, idSet(), idSet()))
 	require.True(t, diags.HasError())
 }
 
@@ -98,7 +90,9 @@ func TestValidateEmailAudience(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var diags diag.Diagnostics
-			validateEmailAudience(tt.everyone, tt.teamIDs, tt.userIDs, &diags)
+			validateEmailAudience(&emailChannelModel{
+				Everyone: tt.everyone, TeamIDs: tt.teamIDs, UserIDs: tt.userIDs,
+			}, &diags)
 			require.Equal(t, tt.wantErr, diags.HasError(), "diags: %v", diags)
 		})
 	}

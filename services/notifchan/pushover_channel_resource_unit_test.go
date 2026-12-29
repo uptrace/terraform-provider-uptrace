@@ -12,9 +12,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestPushoverChannelResource_SchemaPriorityRejectsOutsideRange(t *testing.T) {
+func TestPushoverSchema_priorityRejectsOutsideRange(t *testing.T) {
 	var schemaResp resource.SchemaResponse
-	(&PushoverChannelResource{}).Schema(context.Background(), resource.SchemaRequest{}, &schemaResp)
+	newResource(&pushoverKind)().Schema(context.Background(), resource.SchemaRequest{}, &schemaResp)
 	require.False(t, schemaResp.Diagnostics.HasError())
 
 	priorityAttr, ok := schemaResp.Schema.Attributes["priority"].(rschema.Int64Attribute)

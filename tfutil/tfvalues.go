@@ -89,15 +89,6 @@ func PriorInt64[T any](prior *T, get func(*T) types.Int64) types.Int64 {
 	return get(prior)
 }
 
-// PreferPrior returns prior when set, else fallback. Use when the backend
-// normalizes a user-supplied value and state must keep the user's form.
-func PreferPrior(prior types.String, fallback types.String) types.String {
-	if !prior.IsNull() && !prior.IsUnknown() {
-		return prior
-	}
-	return fallback
-}
-
 // PreserveOptional returns apiValue when userSet, else null. Use for Optional
 // attributes where the backend fills a default the provider must not surface.
 func PreserveOptional[T attr.Value](userSet bool, apiValue T, null T) T {

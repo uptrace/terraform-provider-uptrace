@@ -18,13 +18,14 @@ var httpAuthMethods = []string{
 	string(api.HTTPAuthMethodBearer),
 }
 
-// httpAuthFields points at the attributes that say how a channel authenticates
-// against its URL. The webhook and the Alertmanager channel have the same four.
-type httpAuthFields struct {
-	AuthMethod *types.String
-	Username   *types.String
-	Password   *types.String
-	Token      *types.String
+// httpAuthModel holds the attributes that say how a channel authenticates
+// against its URL. The webhook and the Alertmanager channel have the same four,
+// and their models embed it.
+type httpAuthModel struct {
+	AuthMethod types.String `tfsdk:"auth_method"`
+	Username   types.String `tfsdk:"username"`
+	Password   types.String `tfsdk:"password"`
+	Token      types.String `tfsdk:"token"`
 }
 
 // addHTTPAuthAttributes adds the four attributes to a channel's schema. None is
@@ -59,12 +60,12 @@ func addHTTPAuthAttributes(attrs map[string]schema.Attribute, omitted string) {
 }
 
 // validateHTTPAuth holds the credentials to the ones auth_method takes.
-func validateHTTPAuth(f httpAuthFields, diags *diag.Diagnostics) {
-	if f.AuthMethod.IsUnknown() {
+func (m *httpAuthModel) validateHTTPAuth(diags *diag.Diagnostics) {
+	if m.AuthMethod.IsUnknown() {
 		return
 	}
-	if f.AuthMethod.IsNull() {
-		if fieldIsSet(*f.Username) || fieldIsSet(*f.Password) || fieldIsSet(*f.Token) {
+	if m.AuthMethod.IsNull() {
+		if fieldIsSet(m.Username) || fieldIsSet(m.Password) || fieldIsSet(m.Token) {
 			diags.AddAttributeError(
 				path.Root("auth_method"),
 				"auth_method is required",
@@ -74,31 +75,31 @@ func validateHTTPAuth(f httpAuthFields, diags *diag.Diagnostics) {
 		return
 	}
 
-	switch f.AuthMethod.ValueString() {
+	switch m.AuthMethod.ValueString() {
 	case "basic_auth":
-		requireField(*f.Username, path.Root("username"), `auth_method is "basic_auth"`, diags)
-		requireField(*f.Password, path.Root("password"), `auth_method is "basic_auth"`, diags)
-		forbidField(*f.Token, path.Root("token"), `auth_method is "basic_auth"`, diags)
+		requireField(m.Username, path.Root("username"), `auth_method is "basic_auth"`, diags)
+		requireField(m.Password, path.Root("password"), `auth_method is "basic_auth"`, diags)
+		forbidField(m.Token, path.Root("token"), `auth_method is "basic_auth"`, diags)
 	case "bearer":
-		requireField(*f.Token, path.Root("token"), `auth_method is "bearer"`, diags)
-		forbidField(*f.Username, path.Root("username"), `auth_method is "bearer"`, diags)
-		forbidField(*f.Password, path.Root("password"), `auth_method is "bearer"`, diags)
+		requireField(m.Token, path.Root("token"), `auth_method is "bearer"`, diags)
+		forbidField(m.Username, path.Root("username"), `auth_method is "bearer"`, diags)
+		forbidField(m.Password, path.Root("password"), `auth_method is "bearer"`, diags)
 	case "none":
-		forbidField(*f.Username, path.Root("username"), `auth_method is "none"`, diags)
-		forbidField(*f.Password, path.Root("password"), `auth_method is "none"`, diags)
-		forbidField(*f.Token, path.Root("token"), `auth_method is "none"`, diags)
+		forbidField(m.Username, path.Root("username"), `auth_method is "none"`, diags)
+		forbidField(m.Password, path.Root("password"), `auth_method is "none"`, diags)
+		forbidField(m.Token, path.Root("token"), `auth_method is "none"`, diags)
 	}
 }
 
-// buildHTTPAuth converts the attributes. A null auth_method is sent as no key,
+// httpAuth converts the attributes. A null auth_method is sent as no key,
 // which the server stores as none.
-func buildHTTPAuth(f httpAuthFields) api.HTTPAuth {
+func (m *httpAuthModel) httpAuth() api.HTTPAuth {
 	//exhaustruct:enforce
 	return api.HTTPAuth{
-		AuthMethod: api.HTTPAuthMethod(f.AuthMethod.ValueString()),
-		Username:   f.Username.ValueString(),
-		Password:   f.Password.ValueString(),
-		Token:      f.Token.ValueString(),
+		AuthMethod: api.HTTPAuthMethod(m.AuthMethod.ValueString()),
+		Username:   m.Username.ValueString(),
+		Password:   m.Password.ValueString(),
+		Token:      m.Token.ValueString(),
 	}
 }
 
@@ -107,11 +108,11 @@ func buildHTTPAuth(f httpAuthFields) api.HTTPAuth {
 //
 // The server answers none for a channel with no auth_method. A null stays null
 // then: Terraform fails an apply whose result differs from the plan.
-func applyHTTPAuth(a api.HTTPAuth, f httpAuthFields) {
-	if a.AuthMethod != api.HTTPAuthMethodNone || !f.AuthMethod.IsNull() {
-		*f.AuthMethod = tfutil.EnumToValue(&a.AuthMethod)
+func (m *httpAuthModel) applyHTTPAuth(a api.HTTPAuth) {
+	if a.AuthMethod != api.HTTPAuthMethodNone || !m.AuthMethod.IsNull() {
+		m.AuthMethod = tfutil.EnumToValue(&a.AuthMethod)
 	}
-	*f.Username = tfutil.StringFromPtr(&a.Username)
-	*f.Password = tfutil.PreserveIfEmpty(a.Password, *f.Password)
-	*f.Token = tfutil.PreserveIfEmpty(a.Token, *f.Token)
+	m.Username = tfutil.StringFromPtr(&a.Username)
+	m.Password = tfutil.PreserveIfEmpty(a.Password, m.Password)
+	m.Token = tfutil.PreserveIfEmpty(a.Token, m.Token)
 }

@@ -3,6 +3,7 @@ package notifchan
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -18,16 +19,12 @@ import (
 	"github.com/uptrace/terraform/api"
 )
 
-type testChannelModel struct {
-	projectID types.String
-	id        types.String
-	name      types.String
-}
+type testChannelModel struct{ channelModel }
 
 // --- channelRequest / channelResponse ---
 
 func TestChannelRequest_toAPIKeepsEveryKey(t *testing.T) {
-	body := &channelRequest{
+	body := channelRequest[api.TelegramParams]{
 		Name:      "tg",
 		RateLimit: &api.NotificationChannelRateLimit{Mode: api.NotificationChannelRateLimitModeDefault},
 		Type:      "telegram",
@@ -65,6 +62,18 @@ func TestChannelFromAPI_decodesBaseTypeAndParams(t *testing.T) {
 	require.Equal(t, int64(-100), p.ChatID)
 }
 
+// applyServed runs the read mapping of a kind on the params that a server answers, as JSON.
+func applyServed[M, P any, PM modelPtr[M]](t *testing.T, k *kind[M, P], params any, m *M) diag.Diagnostics {
+	t.Helper()
+	raw, err := json.Marshal(map[string]any{
+		"id": 7, "name": "c", "status": "delivering", "type": k.name, "params": params,
+	})
+	require.NoError(t, err)
+	var ch api.NotificationChannel
+	require.NoError(t, json.Unmarshal(raw, &ch))
+	return (&channelResource[M, P, PM]{kind: k}).apply(context.Background(), &ch, m)
+}
+
 // --- rejectChannelType ---
 
 func TestRejectChannelType_mismatch(t *testing.T) {
@@ -81,73 +90,108 @@ func TestRejectChannelType_match(t *testing.T) {
 	require.False(t, diags.HasError())
 }
 
-func testChannelCRUD(t *testing.T) channelCRUD[testChannelModel] {
+// kindParams is what a channel type sends and reads, with its types erased.
+type kindParams struct {
+	name    string
+	toAPI   func() (*api.NotificationChannelRequest, error)
+	fromAPI func(*api.NotificationChannel) diag.Diagnostics
+	params  reflect.Type
+}
+
+func paramsOf[M, P any, PM modelPtr[M]](k *kind[M, P]) kindParams {
+	return kindParams{
+		name: k.name,
+		toAPI: func() (*api.NotificationChannelRequest, error) {
+			return channelRequest[P]{Name: "c", Type: k.name}.toAPI()
+		},
+		fromAPI: func(ch *api.NotificationChannel) diag.Diagnostics {
+			return (&channelResource[M, P, PM]{kind: k}).apply(context.Background(), ch, new(M))
+		},
+		params: reflect.TypeFor[P](),
+	}
+}
+
+// The name of a kind picks the member of the API's unions, and nothing but this test holds it to
+// the params type that the kind builds. A mismatch would drop the params in the conversion.
+func TestKind_nameSelectsItsParams(t *testing.T) {
+	kinds := []kindParams{
+		paramsOf(&alertmanagerKind), paramsOf(&emailKind), paramsOf(&googleChatKind), paramsOf(&incidentioKind),
+		paramsOf(&mattermostKind), paramsOf(&opsgenieKind), paramsOf(&pagerdutyKind), paramsOf(&pushoverKind),
+		paramsOf(&servicenowKind), paramsOf(&slackKind), paramsOf(&teamsKind), paramsOf(&telegramKind),
+		paramsOf(&webhookKind),
+	}
+	require.Len(t, kinds, len(Registration{}.Resources()), "a registered kind is missing here")
+
+	// memberOf returns the params type of the one member that a decoded union holds.
+	memberOf := func(t *testing.T, union any) reflect.Type {
+		t.Helper()
+		var members []reflect.Type
+		value := reflect.ValueOf(union).Elem()
+		for i := range value.NumField() {
+			if field := value.Field(i); field.Kind() == reflect.Pointer && !field.IsNil() {
+				members = append(members, field.Elem().FieldByName("Params").Type())
+			}
+		}
+		require.Len(t, members, 1)
+		return members[0]
+	}
+
+	for _, k := range kinds {
+		t.Run(k.name, func(t *testing.T) {
+			req, err := k.toAPI()
+			require.NoError(t, err)
+			require.Equal(t, k.params, memberOf(t, req))
+
+			var ch api.NotificationChannel
+			require.NoError(t, json.Unmarshal(
+				[]byte(`{"id": 9, "name": "c", "status": "delivering", "type": "`+k.name+`", "params": {}}`), &ch))
+			require.Equal(t, k.params, memberOf(t, &ch))
+			require.Empty(t, k.fromAPI(&ch))
+		})
+	}
+}
+
+func testChannelResource(t *testing.T) *channelResource[testChannelModel, api.TelegramParams, *testChannelModel] {
 	t.Helper()
 
-	return channelCRUD[testChannelModel]{
-		TypeName: "test_channel",
-		ProjectID: func(m *testChannelModel) types.String {
-			return m.projectID
-		},
-		ID: func(m *testChannelModel) types.String {
-			return m.id
-		},
-		Name: func(m *testChannelModel) types.String {
-			return m.name
-		},
-		Build: func(context.Context, *testChannelModel) (*channelRequest, diag.Diagnostics) {
-			t.Fatalf("Build should not be called when project_id parsing fails")
-			return nil, nil
-		},
-		Apply: func(context.Context, *channelResponse, *testChannelModel) diag.Diagnostics {
-			t.Fatalf("Apply should not be called when project_id parsing fails")
-			return nil
+	return &channelResource[testChannelModel, api.TelegramParams, *testChannelModel]{
+		kind: &kind[testChannelModel, api.TelegramParams]{
+			name: "test",
+			toAPI: func(context.Context, *testChannelModel) (api.TelegramParams, diag.Diagnostics) {
+				t.Fatalf("toAPI should not be called when project_id parsing fails")
+				return api.TelegramParams{}, nil
+			},
+			fromAPI: func(*api.TelegramParams, *testChannelModel) diag.Diagnostics {
+				t.Fatalf("fromAPI should not be called when project_id parsing fails")
+				return nil
+			},
 		},
 	}
 }
 
-func TestChannelCreate_rejectsProjectIDOutsideUint32(t *testing.T) {
-	diags := channelCreate(context.Background(), nil, &testChannelModel{
-		projectID: types.StringValue("4294967296"),
-		name:      types.StringValue("test"),
-	}, testChannelCRUD(t))
-
-	require.True(t, diags.HasError())
-	require.Contains(t, diags.Errors()[0].Summary(), "invalid project_id")
-}
-
-func TestChannelRead_rejectsProjectIDOutsideUint32(t *testing.T) {
-	removeResource, diags := channelRead(context.Background(), nil, &testChannelModel{
-		projectID: types.StringValue("4294967296"),
-		id:        types.StringValue("1"),
-		name:      types.StringValue("test"),
-	}, testChannelCRUD(t))
-
-	require.False(t, removeResource)
-	require.True(t, diags.HasError())
-	require.Contains(t, diags.Errors()[0].Summary(), "invalid project_id")
-}
-
-func TestChannelUpdate_rejectsProjectIDOutsideUint32(t *testing.T) {
-	diags := channelUpdate(context.Background(), nil, &testChannelModel{
-		projectID: types.StringValue("4294967296"),
-		id:        types.StringValue("1"),
-		name:      types.StringValue("test"),
-	}, testChannelCRUD(t))
-
-	require.True(t, diags.HasError())
-	require.Contains(t, diags.Errors()[0].Summary(), "invalid project_id")
-}
-
-func TestChannelDelete_rejectsProjectIDOutsideUint32(t *testing.T) {
-	diags := channelDelete(context.Background(), nil, &testChannelModel{
-		projectID: types.StringValue("4294967296"),
-		id:        types.StringValue("1"),
-		name:      types.StringValue("test"),
-	}, testChannelCRUD(t))
-
-	require.True(t, diags.HasError())
-	require.Contains(t, diags.Errors()[0].Summary(), "invalid project_id")
+func TestChannelResource_rejectsProjectIDOutsideUint32(t *testing.T) {
+	ctx := context.Background()
+	r := testChannelResource(t)
+	for name, call := range map[string]func(*testChannelModel) diag.Diagnostics{
+		"create": func(m *testChannelModel) diag.Diagnostics { return r.create(ctx, m) },
+		"read": func(m *testChannelModel) diag.Diagnostics {
+			gone, diags := r.read(ctx, m)
+			require.False(t, gone)
+			return diags
+		},
+		"update": func(m *testChannelModel) diag.Diagnostics { return r.update(ctx, m) },
+		"delete": func(m *testChannelModel) diag.Diagnostics { return r.delete(ctx, m.channel()) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			diags := call(&testChannelModel{channelModel{
+				ProjectID: types.StringValue("4294967296"),
+				ID:        types.StringValue("1"),
+				Name:      types.StringValue("test"),
+			}})
+			require.True(t, diags.HasError())
+			require.Contains(t, diags.Errors()[0].Summary(), "invalid project_id")
+		})
+	}
 }
 
 // --- rate_limit ---

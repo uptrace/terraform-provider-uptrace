@@ -14,19 +14,19 @@ func (Registration) Name() string {
 
 func (Registration) Resources() []func() resource.Resource {
 	return []func() resource.Resource{
-		NewAlertmanagerChannelResource,
-		NewEmailChannelResource,
-		NewGoogleChatChannelResource,
-		NewIncidentioChannelResource,
-		NewMattermostChannelResource,
-		NewOpsgenieChannelResource,
-		NewPagerdutyChannelResource,
-		NewPushoverChannelResource,
-		NewServicenowChannelResource,
-		NewSlackChannelResource,
-		NewTeamsChannelResource,
-		NewTelegramChannelResource,
-		NewWebhookChannelResource,
+		newResource(&alertmanagerKind),
+		newResource(&emailKind),
+		newResource(&googleChatKind),
+		newResource(&incidentioKind),
+		newResource(&mattermostKind),
+		newResource(&opsgenieKind),
+		newResource(&pagerdutyKind),
+		newResource(&pushoverKind),
+		newResource(&servicenowKind),
+		newResource(&slackKind),
+		newResource(&teamsKind),
+		newResource(&telegramKind),
+		newResource(&webhookKind),
 	}
 }
 
