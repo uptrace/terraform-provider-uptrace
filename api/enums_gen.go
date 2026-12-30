@@ -5,8 +5,8 @@ package api
 // What a monitor does with a point its query reported no value for. zero reads it as a
 // measured zero, ignore skips it, and alert treats it as a breach. The time before a new
 // series' first sample is no breach under alert, so such a series fires on the points it
-// reported. A series that came back after a silence is not new. A monitor that states none
-// takes alert.
+// reported. A series that came back after a silence is not new while its alert is open, or
+// while the check still reads its earlier points. A monitor that states none takes alert.
 type AbsentPoints string
 
 const (
