@@ -197,7 +197,10 @@ func (c *Client) CreateProjectToken(ctx context.Context, req CreateProjectTokenR
 
 // CreateRoutingRule calls POST /internal/v1/projects/{project_id}/routing-rules.
 //
-// Create a routing rule. It delivers from the next event of an alert it matches.
+// Create a routing rule. One about alerts delivers from the next event of an alert it
+// matches. One about incidents also announces an incident that is already open, once a
+// member alert joins or leaves it or its priority changes, to each channel that was not
+// told of it.
 func (c *Client) CreateRoutingRule(ctx context.Context, req CreateRoutingRuleRequest, body CreateRoutingRuleBody) (*CreateRoutingRuleResponse, error) {
 	return do[CreateRoutingRuleResponse](ctx, c.rt, call{
 		Method:      http.MethodPost,

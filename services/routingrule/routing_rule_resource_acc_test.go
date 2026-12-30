@@ -99,6 +99,20 @@ resource "uptrace_routing_rule" "test" {
   channel_ids = [uptrace_webhook_channel.test.id]
 }
 `
+	incidents := base + `
+resource "uptrace_routing_rule" "test" {
+  project_id   = uptrace_project.test.id
+  name         = "acc high incidents"
+  subject      = "incident"
+  all_monitors = true
+
+  matchers = [
+    { key = "incident.priority", op = "=", value = ["high"] },
+  ]
+
+  channel_ids = [uptrace_webhook_channel.test.id]
+}
+`
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testutil.PreCheck(t) },
 		ProtoV6ProviderFactories: testutil.ProtoV6ProviderFactories,
@@ -108,6 +122,7 @@ resource "uptrace_routing_rule" "test" {
 				Config: scoped,
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttrSet(addr, "id"),
+					resource.TestCheckResourceAttr(addr, "subject", "alert"),
 					resource.TestCheckResourceAttr(addr, "all_monitors", "false"),
 					resource.TestCheckResourceAttr(addr, "monitor_ids.#", "1"),
 					resource.TestCheckTypeSetElemAttrPair(addr, "monitor_ids.*", "uptrace_error_monitor.test", "id"),
@@ -133,6 +148,15 @@ resource "uptrace_routing_rule" "test" {
 				),
 			},
 			{Config: everything, PlanOnly: true},
+			{
+				Config: incidents,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(addr, "subject", "incident"),
+					resource.TestCheckResourceAttr(addr, "matchers.0.key", "incident.priority"),
+					resource.TestCheckNoResourceAttr(addr, "expression"),
+				),
+			},
+			{Config: incidents, PlanOnly: true},
 			{
 				ResourceName:      addr,
 				ImportState:       true,

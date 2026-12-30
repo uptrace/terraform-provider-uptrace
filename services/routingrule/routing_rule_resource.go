@@ -1,6 +1,7 @@
 package routingrule
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"strconv"
@@ -17,6 +18,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setdefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -36,8 +38,8 @@ var (
 	_ resource.ResourceWithValidateConfig = &RoutingRuleResource{}
 )
 
-// RoutingRuleResource manages a routing rule: the alerts of a project it
-// matches, and the channels it delivers their events to.
+// RoutingRuleResource manages a routing rule: the alerts or the incidents of a
+// project it matches, and the channels it delivers them to.
 type RoutingRuleResource struct {
 	client *client.Client
 }
@@ -56,6 +58,7 @@ type routingRuleModel struct {
 	ID          types.String `tfsdk:"id"`
 	ProjectID   types.String `tfsdk:"project_id"`
 	Name        types.String `tfsdk:"name"`
+	Subject     types.String `tfsdk:"subject"`
 	AllMonitors types.Bool   `tfsdk:"all_monitors"`
 	MonitorIDs  types.Set    `tfsdk:"monitor_ids"`
 	Matchers    types.List   `tfsdk:"matchers"`
@@ -87,11 +90,15 @@ func (r *RoutingRuleResource) Schema(_ context.Context, _ resource.SchemaRequest
 	for _, op := range api.AlertMatchOpValues() {
 		ops = append(ops, string(op))
 	}
+	subjects := make([]string, 0, len(api.RoutingRuleSubjectValues()))
+	for _, subject := range api.RoutingRuleSubjectValues() {
+		subjects = append(subjects, string(subject))
+	}
 	resp.Schema = schema.Schema{
-		Description: "Manages an Uptrace routing rule: a filter over the alerts of a project, and the " +
-			"notification channels the events of a matching alert are delivered to. An alert matches " +
+		Description: "Manages an Uptrace routing rule: a filter over the alerts or the incidents of a " +
+			"project, and the notification channels a match is delivered to. An alert matches " +
 			"when its monitor is in the rule's scope, it satisfies every one of its matchers, and the " +
-			"expression holds. Every active routing rule that matches an alert delivers, so routing rules " +
+			"expression holds. Every active routing rule that matches delivers, so routing rules " +
 			"have no order. One paused in Uptrace delivers nothing until it resumes, and this resource " +
 			"does not show the pause. Requires an app version that serves `/internal/v1/projects/{project_id}/routing-rules`.",
 		Attributes: map[string]schema.Attribute{
@@ -109,18 +116,29 @@ func (r *RoutingRuleResource) Schema(_ context.Context, _ resource.SchemaRequest
 				Required:    true,
 				Description: "Routing rule name.",
 			},
+			"subject": schema.StringAttribute{
+				Optional: true,
+				Computed: true,
+				Default:  stringdefault.StaticString(string(api.RoutingRuleSubjectAlert)),
+				Description: "What the rule notifies about: alert for the events of the alerts it matches, " +
+					"incident for the incidents it matches. Defaults to alert. A rule about incidents " +
+					"holds no expression, and its matchers read incident.priority, alert.monitor_tag and " +
+					"alert attributes: one alert in the incident must satisfy them all, " +
+					"unless all_monitors is true and no matcher reads anything but incident.priority. A rule about incidents requires an app version that serves `subject` on routing rules.",
+				Validators: []validator.String{stringvalidator.OneOf(subjects...)},
+			},
 			"all_monitors": schema.BoolAttribute{
 				Optional:    true,
 				Computed:    true,
 				Default:     booldefault.StaticBool(false),
-				Description: "Put the alerts of every monitor of the project in scope. Defaults to false: only the monitors in monitor_ids are.",
+				Description: "Put every monitor of the project in scope. Defaults to false: only the monitors in monitor_ids are.",
 			},
 			"monitor_ids": schema.SetAttribute{
 				Optional:    true,
 				Computed:    true,
 				ElementType: types.StringType,
 				Default:     setdefault.StaticValue(types.SetValueMust(types.StringType, []attr.Value{})),
-				Description: "The monitors whose alerts are in scope, such as uptrace_threshold_monitor.id. Name one at least when all_monitors is false, and none when it is true.",
+				Description: "The monitors in scope, such as uptrace_threshold_monitor.id. Name one at least when all_monitors is false, and none when it is true.",
 				// A null element would reach request as "", which does not parse.
 				Validators: []validator.Set{setvalidator.NoNullValues()},
 			},
@@ -129,7 +147,7 @@ func (r *RoutingRuleResource) Schema(_ context.Context, _ resource.SchemaRequest
 				Computed: true,
 				Default: listdefault.StaticValue(types.ListValueMust(
 					types.ObjectType{AttrTypes: matcherAttrTypes}, []attr.Value{})),
-				Description: "The conditions an alert must satisfy, combined as AND. Omitted or empty, the rule imposes no condition.",
+				Description: "The conditions the alert or the incident must satisfy, combined as AND. Omitted or empty, the rule imposes no condition.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
 						"key": schema.StringAttribute{
@@ -139,14 +157,16 @@ func (r *RoutingRuleResource) Schema(_ context.Context, _ resource.SchemaRequest
 								"An alert with no symptom or no category satisfies != of that key and not =. " +
 								"A model has 3 seconds to classify an alert before its first notification. " +
 								"When none answers in that time, and no alert policy sets the values, " +
-								"a rule with = does not deliver that notification.",
+								"a rule with = does not deliver that notification. " +
+								"A rule about incidents reads incident.priority, the priority of the incident, " +
+								"and the attributes and alert.monitor_tag of an alert in it, and no other pseudo key.",
 							Validators: []validator.String{stringvalidator.LengthAtLeast(1)},
 						},
 						"op": schema.StringAttribute{
 							Required: true,
-							Description: "How the alert's values of key are compared with value: =, !=, " +
+							Description: "How the values of key are compared with value: =, !=, " +
 								"~ (an RE2 regular expression), exists or not exists. alert.priority, " +
-								"alert.type, alert.symptom and alert.category take = and !=; alert.monitor_tag " +
+								"alert.type, alert.symptom, alert.category and incident.priority take = and !=; alert.monitor_tag " +
 								"takes every op but ~.",
 							Validators: []validator.String{stringvalidator.OneOf(ops...)},
 						},
@@ -156,8 +176,8 @@ func (r *RoutingRuleResource) Schema(_ context.Context, _ resource.SchemaRequest
 							ElementType: types.StringType,
 							Default:     listdefault.StaticValue(types.ListValueMust(types.StringType, []attr.Value{})),
 							Description: "What op compares with: one value at least for = and !=, one pattern " +
-								"for ~, none for exists and not exists. alert.priority takes info, low, medium " +
-								"and high; alert.type takes threshold, anomaly, outlier, forecast, error and slo; " +
+								"for ~, none for exists and not exists. alert.priority and incident.priority take " +
+								"info, low, medium and high; alert.type takes threshold, anomaly, outlier, forecast, error and slo; " +
 								"alert.symptom takes availability, redundancy, latency, errors, saturation, staleness " +
 								"and throughput; alert.category takes server_application, client_application, database, " +
 								"network, infrastructure and external_dependency.",
@@ -170,7 +190,7 @@ func (r *RoutingRuleResource) Schema(_ context.Context, _ resource.SchemaRequest
 			"channel_ids": schema.SetAttribute{
 				Required:    true,
 				ElementType: types.StringType,
-				Description: "The channels the events of a matching alert are delivered to, such as uptrace_slack_channel.id: one at least, each a channel of the project.",
+				Description: "The channels a match is delivered to, such as uptrace_slack_channel.id: one at least, each a channel of the project.",
 				// A null element would reach request as "", which does not parse.
 				Validators: []validator.Set{setvalidator.SizeBetween(1, maxChannels), setvalidator.NoNullValues()},
 			},
@@ -178,7 +198,7 @@ func (r *RoutingRuleResource) Schema(_ context.Context, _ resource.SchemaRequest
 				Optional: true,
 				Description: "A condition over the monitor and the alert in the expr language, tested after the " +
 					"matchers, such as `\"team:backend\" in monitorTags()`; the channel condition of v0.4.0 " +
-					"moves here as it was. Omit it for none.",
+					"moves here as it was. Omit it for none, as a rule about incidents must.",
 				// The server answers an empty expression as none, which reads back null.
 				Validators: []validator.String{stringvalidator.LengthAtLeast(1)},
 			},
@@ -461,7 +481,9 @@ func (m *routingRuleModel) parseID() (uint64, diag.Diagnostics) {
 
 // request returns the body that creates or rewrites the routing rule m holds.
 // A save replaces the whole rule, so the body states every field: an omitted
-// expression is sent empty, which means none.
+// expression is sent empty, which means none. The one it leaves out is the subject
+// alert, which the server takes from its absence, because an app version from before
+// the subject refuses the key.
 func (m *routingRuleModel) request(ctx context.Context) (*api.RoutingRuleRequest, diag.Diagnostics) {
 	expression := m.Expression.ValueString()
 	body := &api.RoutingRuleRequest{
@@ -469,6 +491,9 @@ func (m *routingRuleModel) request(ctx context.Context) (*api.RoutingRuleRequest
 		AllMonitors: m.AllMonitors.ValueBool(),
 		Matchers:    []api.AlertMatcherInput{},
 		Expression:  &expression,
+	}
+	if subject := api.RoutingRuleSubject(m.Subject.ValueString()); subject != api.RoutingRuleSubjectAlert {
+		body.Subject = &subject
 	}
 
 	monitorIDs, diags := tfutil.Uint64sFromSet(ctx, path.Root("monitor_ids"), m.MonitorIDs)
@@ -514,6 +539,9 @@ func (m *routingRuleModel) apply(ctx context.Context, rule *api.RoutingRule) dia
 
 	m.ID = types.StringValue(strconv.FormatUint(rule.ID, 10))
 	m.Name = types.StringValue(rule.Name)
+	// An app version from before the subject answers none, and its rules are all
+	// about alerts.
+	m.Subject = types.StringValue(string(cmp.Or(rule.Subject, api.RoutingRuleSubjectAlert)))
 	m.AllMonitors = types.BoolValue(rule.AllMonitors)
 	// The server answers none as "", and a configuration states none by
 	// omitting the attribute.

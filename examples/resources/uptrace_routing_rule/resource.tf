@@ -57,3 +57,18 @@ resource "uptrace_routing_rule" "backend" {
 
   channel_ids = [uptrace_slack_channel.alerts.id]
 }
+
+# Tell Slack about every high-priority incident with an alert of the services checkout or cart.
+resource "uptrace_routing_rule" "incidents" {
+  project_id   = uptrace_project.example.id
+  name         = "High checkout incidents"
+  subject      = "incident"
+  all_monitors = true
+
+  matchers = [
+    { key = "incident.priority", op = "=", value = ["high"] },
+    { key = "service_name", op = "=", value = ["checkout", "cart"] },
+  ]
+
+  channel_ids = [uptrace_slack_channel.alerts.id]
+}

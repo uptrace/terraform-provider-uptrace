@@ -8,13 +8,15 @@ package api
 type AlertMatcher struct {
 	// What the matcher reads: a pseudo key such as alert.priority or alert.monitor_tag, else
 	// the key of an alert attribute. alert.symptom and alert.category read the symptoms and
-	// the categories of the alert's current episode, which can be none.
+	// the categories of the alert's current episode, which can be none. A routing rule about
+	// incidents reads incident.priority, the priority of the incident, and the attributes and
+	// alert.monitor_tag of a member alert.
 	Key string `json:"key"`
 
 	// How the alert's values are compared with value, one of AlertMatchOp: of a pseudo key,
-	// one of those the matcherOps table of AlertAttrKey lists. A matcher stored by another
-	// build may hold an op this build does not know: a read serves it as stored, and a save
-	// that sends it back is refused.
+	// one of those the matcherOps table of AlertAttrKey or IncidentAttrKey lists. A matcher
+	// stored by another build may hold an op this build does not know: a read serves it as
+	// stored, and a save that sends it back is refused.
 	Op string `json:"op"`
 
 	// What op compares with: the values of = and !=, the one pattern of ~. It is empty for
@@ -24,11 +26,13 @@ type AlertMatcher struct {
 
 // One condition tested against an alert, as a save sends it: the alert's values of key
 // compared with value by op. A pseudo key allows the operators the matcherOps table of
-// AlertAttrKey lists, and an attribute allows every one.
+// AlertAttrKey or IncidentAttrKey lists, and an attribute allows every one.
 type AlertMatcherInput struct {
 	// What the matcher reads: a pseudo key such as alert.priority or alert.monitor_tag, else
 	// the key of an alert attribute. alert.symptom and alert.category read the symptoms and
-	// the categories of the alert's current episode, which can be none. It must not be empty.
+	// the categories of the alert's current episode, which can be none. A routing rule about
+	// incidents reads incident.priority, the priority of the incident, and the attributes and
+	// alert.monitor_tag of a member alert, and no other pseudo key. It must not be empty.
 	Key string `json:"key"`
 
 	// How an alert matcher compares the alert's values of its key with its value. The
@@ -362,9 +366,9 @@ type BaseMonitor struct {
 	// diagnostic.
 	CheckDiagnosis *CheckDiagnosis `json:"checkDiagnosis,omitzero"`
 
-	// The channels of the routing rules whose scope names the monitor, each once, in ID order.
-	// A paused routing rule counts, and one that covers every monitor does not. Read the
-	// routing rules instead.
+	// The channels of the routing rules about alerts whose scope names the monitor, each once,
+	// in ID order. A paused routing rule counts, and one that covers every monitor does not.
+	// Read the routing rules instead.
 	//
 	// Deprecated: the contract marks this field deprecated.
 	ChannelIDs []uint64 `json:"channelIds"`
@@ -476,26 +480,29 @@ type BaseNotificationChannel struct {
 
 	// Whether the channel's own routing rule covers every monitor: the routing rule the
 	// upgrade to routing rules converted from the channel, as it stands now. False when the
-	// channel has no routing rule of its own. Read the routing rules instead.
+	// channel has no routing rule of its own, or when that routing rule is about incidents.
+	// Read the routing rules instead.
 	//
 	// Deprecated: the contract marks this field deprecated.
 	MatchAll bool `json:"matchAll"`
 
 	// The monitors in the scope of the channel's own routing rule, in ID order. Empty when the
-	// channel has no routing rule of its own. Read the routing rules instead.
+	// channel has no routing rule of its own, or when that routing rule is about incidents.
+	// Read the routing rules instead.
 	//
 	// Deprecated: the contract marks this field deprecated.
 	MonitorIDs []uint64 `json:"monitorIds"`
 
 	// The values of the alert.priority = matcher of the channel's own routing rule, or every
-	// priority when it has none. Empty when the channel has no routing rule of its own. Read
-	// the routing rules instead.
+	// priority when it has none. Empty when the channel has no routing rule of its own, or
+	// when that routing rule is about incidents. Read the routing rules instead.
 	//
 	// Deprecated: the contract marks this field deprecated.
 	Priorities []AlertPriority `json:"priorities"`
 
-	// The expression of the channel's own routing rule. Empty when it has none, or when the
-	// channel has no routing rule of its own. Read the routing rules instead.
+	// The expression of the channel's own routing rule. Empty when it has none, when the
+	// channel has no routing rule of its own, or when that routing rule is about incidents.
+	// Read the routing rules instead.
 	//
 	// Deprecated: the contract marks this field deprecated.
 	Condition string `json:"condition"`
@@ -2537,49 +2544,53 @@ type RetentionPolicy struct {
 	Profiles int64 `json:"profiles"`
 }
 
-// A project's filter over alerts, with the channels a matching alert's events are delivered
-// to. An alert matches when its monitor is in the routing rule's scope, it satisfies every
-// matcher, and the expression holds. Every active routing rule that matches an alert
-// delivers, so routing rules have no order. A paused one delivers nothing.
+// A project's filter over alerts or over incidents, as its subject says, with the channels
+// a match is delivered to. An alert matches when its monitor is in the routing rule's
+// scope, it satisfies every matcher, and the expression holds. Every active routing rule
+// that matches delivers, so routing rules have no order. A paused one delivers nothing.
 type RoutingRule struct {
 	// The routing rule's ID.
 	ID uint64 `json:"id"`
 
-	// The project the routing rule is scoped to. Only that project's alerts, monitors and
-	// channels are considered.
+	// The project the routing rule is scoped to. Only that project's alerts, incidents,
+	// monitors and channels are considered.
 	ProjectID uint32 `json:"projectId"`
 
 	// The routing rule's name, as the editor shows it.
 	Name string `json:"name"`
 
-	// True to put every monitor's alerts in scope. When false, only alerts from monitorIds
-	// are.
+	// What a routing rule notifies about. Its matchers read an alert or an incident
+	// accordingly.
+	Subject RoutingRuleSubject `json:"subject"`
+
+	// True to put every monitor in scope. When false, only the monitors in monitorIds are.
 	AllMonitors bool `json:"allMonitors"`
 
-	// The monitors whose alerts are in scope, in ID order. It is empty while allMonitors is
-	// true. A stored routing rule may name none while allMonitors is false, and then matches
-	// no alert.
+	// The monitors in scope, in ID order. It is empty while allMonitors is true. A stored
+	// routing rule may name none while allMonitors is false, and then matches nothing.
 	MonitorIDs []uint64 `json:"monitorIds"`
 
-	// The conditions the alert must satisfy, combined as AND. An empty list imposes no
-	// condition. A matcher that cannot be evaluated, such as one whose op this build does not
-	// know, holds, so the routing rule still delivers. A stored matcher this build cannot read
-	// is served with an empty key and an empty op, and a save that sends it back is refused.
+	// The conditions the alert or the incident must satisfy, combined as AND. An empty list
+	// imposes no condition. A matcher that cannot be evaluated, such as one whose op this
+	// build does not know, holds, so the routing rule still delivers. A stored matcher this
+	// build cannot read is served with an empty key and an empty op, and a save that sends it
+	// back is refused.
 	Matchers []AlertMatcher `json:"matchers"`
 
-	// The channels a matching alert's events are delivered to, in ID order. A channel's delete
-	// takes it off, so a stored routing rule may name none.
+	// The channels a match is delivered to, in ID order. A channel's delete takes it off, so a
+	// stored routing rule may name none.
 	ChannelIDs []uint64 `json:"channelIds"`
 
 	// An expr-lang condition the alert must satisfy as well, over the name and the tags of its
 	// monitor, its name and type, and its attributes, tested after the matchers. Empty means
-	// no expression. An expression that cannot be evaluated holds.
+	// no expression, as it always is under the subject incident. An expression that cannot be
+	// evaluated holds.
 	Expression string `json:"expression"`
 
 	// Whether a routing rule takes part in delivery. active delivers to the channels of every
-	// alert it matches, and paused, which a person sets, delivers nothing while every other
-	// routing rule delivers as before. A channel that was told that an alert fires still gets
-	// its close.
+	// alert or incident it matches, and paused, which a person sets, delivers nothing while
+	// every other routing rule delivers as before. A channel that was told that an alert
+	// fires, or that an incident is open, still gets its close.
 	Status RoutingRuleStatus `json:"status"`
 
 	// Unix timestamp (milliseconds) a timed pause resumes the routing rule at. Zero while it
@@ -2601,33 +2612,40 @@ type RoutingRuleRequest struct {
 	// The routing rule's name. It must not be empty.
 	Name string `json:"name"`
 
-	// True to put every monitor's alerts in scope.
+	// What the routing rule notifies about. An update that omits it turns the routing rule to
+	// alert, as a create does.
+	Subject *RoutingRuleSubject `json:"subject,omitzero"`
+
+	// True to put every monitor in scope.
 	AllMonitors bool `json:"allMonitors"`
 
-	// The monitors whose alerts are in scope, each a monitor of the project. It must be empty
-	// when allMonitors is true, and name one monitor at least when it is false.
+	// The monitors in scope, each a monitor of the project. It must be empty when allMonitors
+	// is true, and name one monitor at least when it is false.
 	MonitorIDs []uint64 `json:"monitorIds"`
 
-	// The conditions to test, combined as AND. An empty list imposes no condition.
+	// The conditions to test, combined as AND. An empty list imposes no condition. Under the
+	// subject incident, a matcher's key is incident.priority, alert.monitor_tag or an alert
+	// attribute, and one active member alert must satisfy them all, unless the rule covers
+	// every monitor and has no matcher but those of incident.priority. Under the subject
+	// alert, incident.priority is refused.
 	Matchers []AlertMatcherInput `json:"matchers"`
 
-	// The channels a matching alert's events are delivered to, each a channel of the project.
-	// It must name one channel at least.
+	// The channels a match is delivered to, each a channel of the project. It must name one
+	// channel at least.
 	ChannelIDs []uint64 `json:"channelIds"`
 
 	// An expr-lang condition the alert must satisfy as well, over the name and the tags of its
 	// monitor, its name and type, and its attributes, tested after the matchers. Empty means
-	// none. A save refuses one that does not compile.
+	// none. A save refuses one that does not compile, and any under the subject incident.
 	Expression *string `json:"expression,omitzero"`
 }
 
 // The answer a routing-rule read, create, update, pause or resume serves.
 type RoutingRuleResponse struct {
-	// A project's filter over alerts, with the channels a matching alert's events are
-	// delivered to. An alert matches when its monitor is in the routing rule's scope, it
-	// satisfies every matcher, and the expression holds. Every active routing rule that
-	// matches an alert delivers, so routing rules have no order. A paused one delivers
-	// nothing.
+	// A project's filter over alerts or over incidents, as its subject says, with the channels
+	// a match is delivered to. An alert matches when its monitor is in the routing rule's
+	// scope, it satisfies every matcher, and the expression holds. Every active routing rule
+	// that matches delivers, so routing rules have no order. A paused one delivers nothing.
 	RoutingRule RoutingRule `json:"routingRule"`
 }
 

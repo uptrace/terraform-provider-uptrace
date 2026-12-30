@@ -27,6 +27,7 @@ func highToPager() *routingRuleModel {
 		ID:          types.StringNull(),
 		ProjectID:   types.StringValue("21"),
 		Name:        types.StringValue("high to pager"),
+		Subject:     types.StringValue("alert"),
 		AllMonitors: types.BoolValue(false),
 		MonitorIDs:  types.SetValueMust(types.StringType, []attr.Value{types.StringValue("3")}),
 		Matchers: types.ListValueMust(types.ObjectType{AttrTypes: matcherAttrTypes}, []attr.Value{
@@ -49,7 +50,7 @@ func highToPager() *routingRuleModel {
 }
 
 // highToPagerAnswer is highToPager as the server answers it, saved as rule 7.
-const highToPagerAnswer = `{"routingRule": {"id": 7, "projectId": 21, "name": "high to pager",
+const highToPagerAnswer = `{"routingRule": {"id": 7, "projectId": 21, "name": "high to pager", "subject": "alert",
 	"allMonitors": false, "monitorIds": [3],
 	"matchers": [{"key": "alert.priority", "op": "=", "value": ["high"]},
 		{"key": "alert.monitor_tag", "op": "exists", "value": []}],
@@ -92,6 +93,33 @@ func TestApply_readsBackTheConfiguration(t *testing.T) {
 	diags := got.apply(context.Background(), &answer.RoutingRule)
 	require.False(t, diags.HasError(), "apply: %v", diags)
 	require.Equal(t, storedHighToPager(), got)
+}
+
+// An app version from before the subject answers no subject and refuses the key.
+func TestApply_noSubject(t *testing.T) {
+	m := highToPager()
+	diags := m.apply(context.Background(), &api.RoutingRule{
+		ID: 7, Name: "high to pager", AllMonitors: true, ChannelIDs: []uint64{5},
+	})
+	require.False(t, diags.HasError(), "apply: %v", diags)
+	require.Equal(t, types.StringValue("alert"), m.Subject)
+
+	body, diags := m.request(context.Background())
+	require.False(t, diags.HasError(), "request: %v", diags)
+	require.Nil(t, body.Subject)
+}
+
+func TestApply_subject(t *testing.T) {
+	m := highToPager()
+	diags := m.apply(context.Background(), &api.RoutingRule{
+		ID: 7, Name: "incidents", Subject: api.RoutingRuleSubjectIncident, AllMonitors: true, ChannelIDs: []uint64{5},
+	})
+	require.False(t, diags.HasError(), "apply: %v", diags)
+	require.Equal(t, types.StringValue("incident"), m.Subject)
+
+	body, diags := m.request(context.Background())
+	require.False(t, diags.HasError(), "request: %v", diags)
+	require.Equal(t, api.RoutingRuleSubjectIncident, *body.Subject)
 }
 
 func TestApply_expressionAndEmptyLists(t *testing.T) {

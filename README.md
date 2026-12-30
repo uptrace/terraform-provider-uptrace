@@ -428,21 +428,23 @@ a monitor into the resource of another type fails and names the right one.
 
 ### uptrace_routing_rule
 
-Delivers the events of the alerts it matches to notification channels. An alert matches when its
-monitor is in the rule's scope, it satisfies every one of its `matchers`, and the `expression` holds.
-Every active rule that matches an alert delivers, so rules have no order. A rule paused in Uptrace
-delivers nothing until it resumes, and this resource does not show the pause. Requires an app version
-that serves `/internal/v1/projects/{project_id}/routing-rules`.
+Delivers the events of the alerts it matches, or the incidents it matches, to notification channels.
+An alert matches when its monitor is in the rule's scope, it satisfies every one of its `matchers`,
+and the `expression` holds. Every active rule that matches delivers, so rules have no order. A rule
+paused in Uptrace delivers nothing until it resumes, and this resource does not show the pause.
+Requires an app version that serves `/internal/v1/projects/{project_id}/routing-rules`. A rule with
+`subject = "incident"` also requires one that serves `subject` on them.
 
 | Field        | Type            | Required | Description                                                                 |
 |--------------|-----------------|----------|-----------------------------------------------------------------------------|
 | project_id   | string          | yes      | Project ID. Forces replacement on change.                                   |
 | name         | string          | yes      | Rule name. Updatable.                                                       |
+| subject      | string          | no       | What the rule notifies about: `alert` or `incident`. Defaults to `alert`.   |
 | all_monitors | bool            | no       | Put every monitor of the project in scope. Defaults to `false`.             |
 | monitor_ids  | set(string)     | no       | The monitors in scope: one at least when `all_monitors` is `false`, none when it is `true`. |
 | matchers     | list of objects | no       | `{ key, op, value }` matchers, combined as AND. Empty when omitted: no condition. |
 | channel_ids  | set(string)     | yes      | The channels to deliver to, such as `uptrace_slack_channel.x.id`: one at least. |
-| expression   | string          | no       | A condition over the monitor and the alert, tested after the matchers.      |
+| expression   | string          | no       | A condition over the monitor and the alert, tested after the matchers. None in a rule about incidents. |
 | id           | string          | computed |                                                                             |
 
 A matcher reads `key`: `alert.priority`, `alert.monitor_tag`, `alert.type`, `alert.symptom`,
@@ -463,6 +465,13 @@ A matcher reads `key`: `alert.priority`, `alert.monitor_tag`, `alert.type`, `ale
 category satisfies `!=` of that key and not `=`. A model has 3 seconds to classify an
 alert before its first notification. When none answers in that time, and no alert policy sets the
 values, a rule with `=` does not deliver that notification.
+
+A rule with `subject = "incident"` reads `incident.priority`, the priority of the incident, which takes
+`=` and `!=` with the values of `alert.priority`, and the attributes and `alert.monitor_tag` of the
+alerts in the incident. It reads no other `alert.` key of the list above. The incident matches when one
+of its alerts satisfies every matcher and is of a monitor in scope. With `all_monitors = true` and no
+matcher other than `incident.priority`, it matches also when it holds no alert. So `service_name` `!=` `api` holds
+when one alert is not of `api`, even when another one is.
 
 The `expression` is the language of the channel `condition` of v0.4.0, such as `"team:backend" in monitorTags()`.
 

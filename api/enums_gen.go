@@ -1562,9 +1562,9 @@ func RepeatIntervalStrategyValues() []RepeatIntervalStrategy {
 }
 
 // Whether a routing rule takes part in delivery. active delivers to the channels of every
-// alert it matches, and paused, which a person sets, delivers nothing while every other
-// routing rule delivers as before. A channel that was told that an alert fires still gets
-// its close.
+// alert or incident it matches, and paused, which a person sets, delivers nothing while
+// every other routing rule delivers as before. A channel that was told that an alert fires,
+// or that an incident is open, still gets its close.
 type RoutingRuleStatus string
 
 const (
@@ -1578,6 +1578,32 @@ func RoutingRuleStatusValues() []RoutingRuleStatus {
 	return []RoutingRuleStatus{
 		RoutingRuleStatusActive,
 		RoutingRuleStatusPaused,
+	}
+}
+
+// What a routing rule notifies about. Its matchers read an alert or an incident
+// accordingly.
+type RoutingRuleSubject string
+
+const (
+	// The events of the alerts it matches. Its matchers read an alert, and it may hold an
+	// expression.
+	RoutingRuleSubjectAlert RoutingRuleSubject = "alert"
+
+	// The incidents it matches. Its matchers read incident.priority, the priority of the
+	// incident, and, of a member alert, its attributes and alert.monitor_tag, a tag of its
+	// monitor. One active member alert must satisfy every matcher and be of a monitor in
+	// scope, so != holds when one alert is without the value. A rule that covers every monitor
+	// and has no condition on an alert asks for no member alert. It holds no expression.
+	RoutingRuleSubjectIncident RoutingRuleSubject = "incident"
+)
+
+// RoutingRuleSubjectValues returns every RoutingRuleSubject the contract states, in the
+// order it states them.
+func RoutingRuleSubjectValues() []RoutingRuleSubject {
+	return []RoutingRuleSubject{
+		RoutingRuleSubjectAlert,
+		RoutingRuleSubjectIncident,
 	}
 }
 
