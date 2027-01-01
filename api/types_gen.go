@@ -9,8 +9,8 @@ type AlertMatcher struct {
 	// What the matcher reads: a pseudo key such as alert.priority or alert.monitor_tag, else
 	// the key of an alert attribute. alert.symptom and alert.category read the symptoms and
 	// the categories of the alert's current episode, which can be none. A routing rule about
-	// incidents reads incident.priority, the priority of the incident, and the attributes and
-	// alert.monitor_tag of a member alert.
+	// incidents and an incident policy read incident.priority, the priority of the incident,
+	// and the attributes and alert.monitor_tag of a member alert.
 	Key string `json:"key"`
 
 	// How the alert's values are compared with value, one of AlertMatchOp: of a pseudo key,
@@ -31,8 +31,9 @@ type AlertMatcherInput struct {
 	// What the matcher reads: a pseudo key such as alert.priority or alert.monitor_tag, else
 	// the key of an alert attribute. alert.symptom and alert.category read the symptoms and
 	// the categories of the alert's current episode, which can be none. A routing rule about
-	// incidents reads incident.priority, the priority of the incident, and the attributes and
-	// alert.monitor_tag of a member alert, and no other pseudo key. It must not be empty.
+	// incidents and an incident policy read incident.priority, the priority of the incident,
+	// and the attributes and alert.monitor_tag of a member alert, and no other pseudo key. It
+	// must not be empty.
 	Key string `json:"key"`
 
 	// How an alert matcher compares the alert's values of its key with its value. The
