@@ -632,10 +632,12 @@ const (
 	// The query names a metric that does not exist.
 	ErrorCodeMetricNotFound ErrorCode = "metric_not_found"
 
-	// A metric read cannot read a clause of its query: the clause does not parse, or names
-	// what the query cannot compile. The problem's query member marks the clause. A request
-	// that sends the query only to narrow what it lists, such as an attribute listing, can ask
-	// again without it.
+	// A metric read cannot read a clause of its query or of its where parameter: the clause
+	// does not parse, or names what the query cannot compile. The problem's query member marks
+	// a clause of the query, and marks none when the clause is in the where parameter. A
+	// request that sends them only to narrow what it lists, such as an attribute listing, can
+	// ask again without the where parameter when it sent one and no clause is marked, and
+	// without the query otherwise.
 	ErrorCodeMetricQuery ErrorCode = "metric_query"
 
 	// The server cannot read a dashboard template file.
